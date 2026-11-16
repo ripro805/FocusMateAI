@@ -1,11 +1,17 @@
 /**
- * FocusMate AI - CameraHUD Component
+ * FocusMate AI - CameraHUD Component (Module 2 Updated)
  * Futuristic sci-fi camera HUD with corner brackets, scanning laser line,
  * live MediaPipe mesh overlay, HUD telemetry chips, and privacy blackout mode.
+ * 
+ * Module 2 additions:
+ * - Reading / Writing Mode Active HUD indicator
+ * - Live Gaze Radar HUD chip
+ * - Mouth / Yawn telemetry
  */
 
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { GazeIndicator } from './GazeIndicator';
 
 export function CameraHUD({
   videoRef,
@@ -18,6 +24,11 @@ export function CameraHUD({
   smoothedEAR,
   smoothedYaw,
   smoothedPitch,
+  isReadingMode = false,
+  relativePitch = 0,
+  mar = 0,
+  gaze = null,
+  isYawning = false,
 }) {
   return (
     <div className="relative w-full aspect-[4/3] max-w-[640px] mx-auto rounded-2xl overflow-hidden cyber-glass border border-cyan-500/30 shadow-2xl shadow-cyan-950/50 bg-[#070b18]">
@@ -97,14 +108,21 @@ export function CameraHUD({
 
       {/* Floating HUD Telemetry Readouts (Normal Left-to-Right orientation) */}
       {isActive && (
-        <div className="absolute inset-0 z-30 pointer-events-none p-5 flex flex-col justify-between">
+        <div className="absolute inset-0 z-30 pointer-events-none p-4 sm:p-5 flex flex-col justify-between">
           {/* Top Row Telemetry */}
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-2">
             {/* Live Facial Orientation Badges */}
-            <div className="flex flex-col gap-1.5 bg-navy-950/80 backdrop-blur-md px-3 py-2 rounded-lg border border-cyan-500/30 font-mono text-xs shadow-lg">
-              <div className="flex items-center gap-2 text-cyan-300 font-semibold">
-                <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-                <span>HUD MESH: {faceFound ? 'LOCKED' : 'TRACKING'}</span>
+            <div className="flex flex-col gap-1.5 bg-navy-950/85 backdrop-blur-md px-3 py-2 rounded-lg border border-cyan-500/30 font-mono text-xs shadow-lg">
+              <div className="flex items-center justify-between gap-3 text-cyan-300 font-semibold">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
+                  <span>HUD MESH: {faceFound ? 'LOCKED' : 'TRACKING'}</span>
+                </div>
+                {isYawning && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/30 border border-amber-400 text-amber-300 text-[10px]">
+                    YAWNING
+                  </span>
+                )}
               </div>
               <div className="grid grid-cols-3 gap-2 text-[11px] text-slate-300 border-t border-cyan-500/20 pt-1">
                 <div>
@@ -127,8 +145,23 @@ export function CameraHUD({
             </div>
 
             {/* Warning Chips & Alerts */}
-            <div className="flex flex-col items-end gap-2">
+            <div className="flex flex-col items-end gap-1.5">
               <AnimatePresence>
+                {/* Module 2: Reading / Writing Mode Active Indicator */}
+                {isReadingMode && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-cyan-500/20 border border-cyan-400/50 backdrop-blur-md text-cyan-300 font-mono text-[11px] shadow-lg shadow-cyan-950/40"
+                  >
+                    <svg className="w-3.5 h-3.5 text-cyan-300 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                    <span>READING MODE ({relativePitch > 0 ? `+${relativePitch}°` : `${relativePitch}°`})</span>
+                  </motion.div>
+                )}
+
                 {/* Face Not Detected Warning */}
                 {!faceFound && (
                   <motion.div
@@ -148,34 +181,27 @@ export function CameraHUD({
                     initial={{ opacity: 0, x: 20 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 20 }}
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/20 border border-amber-500/50 backdrop-blur-md text-amber-300 font-mono text-xs shadow-lg"
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-yellow-500/20 border border-yellow-500/50 backdrop-blur-md text-yellow-300 font-mono text-xs shadow-lg shadow-yellow-950/40"
                   >
-                    <svg className="w-3.5 h-3.5 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                     </svg>
                     <span>Low Light Environment</span>
                   </motion.div>
-                )}
-
-                {/* Privacy Mode Badge */}
-                {privacyMode && (
-                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-violet-500/20 border border-violet-500/50 backdrop-blur-md text-violet-300 font-mono text-xs">
-                    <span className="w-2 h-2 rounded-full bg-violet-400" />
-                    <span>Privacy Mode ON</span>
-                  </div>
                 )}
               </AnimatePresence>
             </div>
           </div>
 
-          {/* Bottom HUD Bar */}
-          <div className="flex items-center justify-between text-[10px] font-mono text-cyan-400/70 border-t border-cyan-500/20 pt-2 bg-navy-950/60 backdrop-blur-sm px-3 rounded-b-lg">
-            <span>RES: 640x480</span>
-            <span className="flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              CLIENT-SIDE WASM
-            </span>
-            <span>VIDEO PRIVACY: 100% LOCAL</span>
+          {/* Bottom Row HUD telemetry & Gaze preview chip */}
+          <div className="flex items-end justify-between">
+            <div className="hidden sm:flex items-center gap-2 bg-navy-950/80 backdrop-blur-md px-2.5 py-1 rounded border border-cyan-500/20 text-[10px] font-mono text-slate-400">
+              <span>IRIS GAZE: {gaze?.isLookingAtScreen ? 'FOCUSED ON SCREEN' : 'LOOKING AWAY'}</span>
+            </div>
+
+            <div className="bg-navy-950/80 backdrop-blur-md px-2.5 py-1 rounded border border-cyan-500/20 text-[10px] font-mono text-cyan-400">
+              LOCAL PRIVACY ENCLAVE
+            </div>
           </div>
         </div>
       )}

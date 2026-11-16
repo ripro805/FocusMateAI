@@ -1,16 +1,17 @@
 /**
- * FocusMate AI - useAttentionEngine Hook
- * Connects video stream, MediaPipe FaceLandmarker, Metrics, and AttentionEngine.
- * 
- * Performance Optimized:
- * - Runs 60 FPS animation loop with requestAnimationFrame
- * - Directly renders HUD canvas mesh in rAF loop
- * - Throttles React setState updates to ~10 FPS (100ms) to eliminate React re-render lag
+ * FocusMate AI - useAttentionEngine Hook (Module 1 + Module 2)
+ * High-performance processing loop integrating:
+ * - MediaPipe FaceLandmarker
+ * - Metrics (EAR, MAR, HeadPose, Luminance)
+ * - Module 2 AttentionEngine (PERCLOS, Yawns, Gaze, Reading Mode, Fatigue)
+ * - Canvas mesh rendering at 60 FPS
+ * - Throttled React state updates at 10 FPS (100ms)
+ * - Background tab resilience via setTimeout loop (~5 FPS) when document is hidden
  */
 
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { AttentionEngine } from '../lib/attentionEngine.js';
-import { getEAR, getHeadPose, getBrightness } from '../lib/metrics.js';
+import { getEAR, getMAR, getHeadPose, getBrightness } from '../lib/metrics.js';
 import {
   UI_UPDATE_INTERVAL_MS,
   LOW_LIGHT_THRESHOLD,
@@ -21,17 +22,46 @@ import {
   MESH_LEFT_EYEBROW,
   MESH_RIGHT_EYEBROW,
   MESH_LIPS_OUTER,
+  IRIS_RIGHT_CENTER,
+  IRIS_LEFT_CENTER,
 } from '../lib/constants.js';
 
 const INITIAL_STATE = {
   state: ATTENTION_STATES.IDLE,
+  reasons: [],
+  fatigueLevel: 0,
+  activeMode: 'normal',
+  isReadingMode: false,
+  readingDurationS: 0,
+
+  rawEAR: 0.30,
   smoothedEAR: 0.30,
-  smoothedYaw: 0,
-  smoothedPitch: 0,
+  earThreshold: 0.20,
+  rawYaw: 0,
+  rawPitch: 0,
+  relativeYaw: 0,
+  relativePitch: 0,
+  mar: 0.18,
+
+  perclos: 0,
+  perclosLevel: 'alert',
+  blinkRatePerMin: 0,
+  avgBlinkDurationS: 0.20,
+  isMicrosleep: false,
+  blinkCount: 0,
+
+  sessionYawnCount: 0,
+  isYawning: false,
+  yawnDuration: 0,
+
+  gazeH: 0.5,
+  gazeV: 0.5,
+  isGazeOnScreen: true,
+  isGazeDistracted: false,
+
   focusScore: 100,
   focusStreak: 0,
   bestFocusStreak: 0,
-  blinkCount: 0,
   totalActiveTime: 0,
   timeInState: {
     [ATTENTION_STATES.FOCUSED]: 0,
@@ -48,14 +78,30 @@ export function useAttentionEngine({
   videoRef,
   canvasRef,
   isRunning,
-  privacyMode,
+  privacyMode = false,
   detectFace,
+  calibrationProfile = null,
+  sensitivity = 'medium',
+  gentleMode = false,
+  manualReadingMode = false,
+  onFrameData = null, // for calibration wizard sample feeding
 }) {
   const engineRef = useRef(new AttentionEngine());
   const rafIdRef = useRef(null);
+  const timeoutIdRef = useRef(null);
   const lastStatePushRef = useRef(0);
   const lastBrightnessCheckRef = useRef(0);
   const currentBrightnessRef = useRef(120);
+
+  // Sync engine configuration when settings or calibration change
+  useEffect(() => {
+    engineRef.current.configure({
+      calibration: calibrationProfile,
+      sensitivity,
+      gentleMode,
+      manualReadingMode,
+    });
+  }, [calibrationProfile, sensitivity, gentleMode, manualReadingMode]);
 
   // React state pushed at max 10 FPS
   const [engineState, setEngineState] = useState(INITIAL_STATE);
@@ -67,11 +113,11 @@ export function useAttentionEngine({
     ctx.clearRect(0, 0, width, height);
 
     if (isPrivacy) {
-      // Privacy mode: render opaque dark sci-fi background so video is completely hidden
+      // Privacy mode: opaque dark sci-fi background so video is completely hidden
       ctx.fillStyle = '#060a17';
       ctx.fillRect(0, 0, width, height);
 
-      // Subtle tech background grid in canvas
+      // Subtle tech background grid
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.05)';
       ctx.lineWidth = 1;
       const step = 24;
@@ -91,7 +137,6 @@ export function useAttentionEngine({
 
     if (!landmarks || landmarks.length === 0) return;
 
-    // Helper to draw landmark polyline
     const drawPolyline = (indices, strokeStyle, lineWidth, close = false) => {
       ctx.beginPath();
       ctx.strokeStyle = strokeStyle;
@@ -131,14 +176,28 @@ export function useAttentionEngine({
     // 4. Lips Outer
     drawPolyline(MESH_LIPS_OUTER, 'rgba(34, 211, 238, 0.55)', 1.2, true);
 
-    // 5. Key points glowing dots (iris / nose tip)
+    // 5. Iris Centers (Gaze tracking nodes)
+    const rightIris = landmarks[IRIS_RIGHT_CENTER];
+    const leftIris = landmarks[IRIS_LEFT_CENTER];
+    if (rightIris && leftIris) {
+      ctx.fillStyle = '#34d399';
+      ctx.shadowBlur = 6;
+      ctx.shadowColor = '#34d399';
+      ctx.beginPath();
+      ctx.arc(rightIris.x * width, rightIris.y * height, 3, 0, Math.PI * 2);
+      ctx.arc(leftIris.x * width, leftIris.y * height, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+
+    // 6. Key points glowing dots
     const keyPoints = [1, 4, 33, 133, 263, 362, 168];
     ctx.fillStyle = '#22d3ee';
     for (const idx of keyPoints) {
       const pt = landmarks[idx];
       if (pt) {
         ctx.beginPath();
-        ctx.arc(pt.x * width, pt.y * height, isPrivacy ? 2.5 : 2, 0, Math.PI * 2);
+        ctx.arc(pt.x * width, pt.y * height, isPrivacy ? 2.5 : 1.8, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -146,115 +205,155 @@ export function useAttentionEngine({
     ctx.restore();
   }, []);
 
-  // Main high-frequency rAF loop
+  // Main high-frequency processing tick
+  const processFrame = useCallback((timestamp) => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+
+    let faceFound = false;
+    let ear = 0.30;
+    let mar = 0.18;
+    let yaw = 0;
+    let pitch = 0;
+    let landmarks = null;
+
+    if (video && video.readyState >= 2 && video.videoWidth > 0) {
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+
+      if (canvas && (canvas.width !== w || canvas.height !== h)) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+
+      // Periodic brightness estimation (every 500ms)
+      if (timestamp - lastBrightnessCheckRef.current > 500) {
+        currentBrightnessRef.current = getBrightness(video);
+        lastBrightnessCheckRef.current = timestamp;
+      }
+
+      // Run MediaPipe Face Detection
+      const result = detectFace ? detectFace(video, timestamp) : null;
+
+      if (result && result.faceLandmarks && result.faceLandmarks.length > 0) {
+        landmarks = result.faceLandmarks[0];
+        const matrix = result.facialTransformationMatrixes ? result.facialTransformationMatrixes[0] : null;
+
+        faceFound = true;
+        ear = getEAR(landmarks);
+        mar = getMAR(landmarks);
+        const pose = getHeadPose(matrix, landmarks);
+        yaw = pose.yaw;
+        pitch = pose.pitch;
+
+        // Render face mesh directly to canvas in loop
+        if (canvas) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            drawFaceMesh(ctx, landmarks, w, h, privacyMode);
+          }
+        }
+      } else {
+        faceFound = false;
+        if (canvas) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            if (privacyMode) {
+              ctx.fillStyle = '#060a17';
+              ctx.fillRect(0, 0, w, h);
+            } else {
+              ctx.clearRect(0, 0, w, h);
+            }
+          }
+        }
+      }
+    }
+
+    // Update Attention Engine
+    const snapshot = engineRef.current.update(
+      { ear, yaw, pitch, mar, landmarks, faceFound },
+      timestamp
+    );
+
+    // Feed frame to calibration wizard if active
+    if (onFrameData) {
+      onFrameData({
+        ear,
+        mar,
+        yaw,
+        pitch,
+        landmarks,
+        gazeH: snapshot.gazeH,
+        gazeV: snapshot.gazeV,
+        faceFound,
+        brightness: currentBrightnessRef.current,
+      });
+    }
+
+    const isLowLight = currentBrightnessRef.current < LOW_LIGHT_THRESHOLD;
+
+    // Throttle React state push to max 10 FPS (100ms)
+    if (timestamp - lastStatePushRef.current >= UI_UPDATE_INTERVAL_MS) {
+      setEngineState({
+        ...snapshot,
+        brightness: currentBrightnessRef.current,
+        isLowLight,
+      });
+      lastStatePushRef.current = timestamp;
+    }
+  }, [detectFace, drawFaceMesh, onFrameData, privacyMode, videoRef, canvasRef]);
+
+  // Main lifecycle loop (rAF when tab is active; throttled setTimeout when tab is hidden)
   useEffect(() => {
     if (!isRunning) {
-      if (rafIdRef.current) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
-      // Clear canvas on stop
+      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+      if (timeoutIdRef.current) clearTimeout(timeoutIdRef.current);
+      rafIdRef.current = null;
+      timeoutIdRef.current = null;
+
       if (canvasRef.current) {
         const ctx = canvasRef.current.getContext('2d');
-        if (ctx) {
-          ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
-        }
+        if (ctx) ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
       }
       return;
     }
 
-    const loop = (timestamp) => {
-      const video = videoRef.current;
-      const canvas = canvasRef.current;
+    let isCancelled = false;
 
-      let faceFound = false;
-      let ear = 0.30;
-      let yaw = 0;
-      let pitch = 0;
+    const rAFLoop = (timestamp) => {
+      if (isCancelled) return;
 
-      if (video && video.readyState >= 2 && video.videoWidth > 0) {
-        const w = video.videoWidth;
-        const h = video.videoHeight;
-
-        // Sync canvas resolution with video dimensions
-        if (canvas && (canvas.width !== w || canvas.height !== h)) {
-          canvas.width = w;
-          canvas.height = h;
-        }
-
-        // Periodic brightness estimation (every 500ms)
-        if (timestamp - lastBrightnessCheckRef.current > 500) {
-          currentBrightnessRef.current = getBrightness(video);
-          lastBrightnessCheckRef.current = timestamp;
-        }
-
-        // Run MediaPipe Face Detection
-        const result = detectFace ? detectFace(video, timestamp) : null;
-
-        if (result && result.faceLandmarks && result.faceLandmarks.length > 0) {
-          const landmarks = result.faceLandmarks[0];
-          const matrix = result.facialTransformationMatrixes ? result.facialTransformationMatrixes[0] : null;
-
-          faceFound = true;
-          ear = getEAR(landmarks);
-          const pose = getHeadPose(matrix, landmarks);
-          yaw = pose.yaw;
-          pitch = pose.pitch;
-
-          // Render face mesh directly to canvas in rAF loop
-          if (canvas) {
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              drawFaceMesh(ctx, landmarks, w, h, privacyMode);
-            }
-          }
-        } else {
-          // No face detected in this frame
-          faceFound = false;
-          if (canvas) {
-            const ctx = canvas.getContext('2d');
-            if (ctx) {
-              if (privacyMode) {
-                ctx.fillStyle = '#060a17';
-                ctx.fillRect(0, 0, w, h);
-              } else {
-                ctx.clearRect(0, 0, w, h);
-              }
-            }
-          }
-        }
+      // If document becomes hidden, switch to low-frequency background timer loop
+      if (typeof document !== 'undefined' && document.hidden) {
+        timeoutIdRef.current = setTimeout(bgLoop, 200); // 5 FPS
+        return;
       }
 
-      // Update pure JS Attention Engine
-      const snapshot = engineRef.current.update(
-        { ear, yaw, pitch, faceFound },
-        timestamp
-      );
-
-      const isLowLight = currentBrightnessRef.current < LOW_LIGHT_THRESHOLD;
-
-      // Throttle React state update to max 10 FPS (~100ms)
-      if (timestamp - lastStatePushRef.current >= UI_UPDATE_INTERVAL_MS) {
-        setEngineState({
-          ...snapshot,
-          brightness: currentBrightnessRef.current,
-          isLowLight,
-        });
-        lastStatePushRef.current = timestamp;
-      }
-
-      rafIdRef.current = requestAnimationFrame(loop);
+      processFrame(timestamp);
+      rafIdRef.current = requestAnimationFrame(rAFLoop);
     };
 
-    rafIdRef.current = requestAnimationFrame(loop);
+    const bgLoop = () => {
+      if (isCancelled) return;
+
+      // If document becomes visible again, resume 60 FPS rAF loop
+      if (typeof document !== 'undefined' && !document.hidden) {
+        rafIdRef.current = requestAnimationFrame(rAFLoop);
+        return;
+      }
+
+      processFrame(performance.now());
+      timeoutIdRef.current = setTimeout(bgLoop, 200); // 5 FPS background processing
+    };
+
+    rafIdRef.current = requestAnimationFrame(rAFLoop);
 
     return () => {
-      if (rafIdRef.current) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
+      isCancelled = true;
+      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+      if (timeoutIdRef.current) clearTimeout(timeoutIdRef.current);
     };
-  }, [isRunning, privacyMode, detectFace, drawFaceMesh, videoRef, canvasRef]);
+  }, [isRunning, processFrame, canvasRef]);
 
   const resetSession = useCallback(() => {
     engineRef.current.reset();

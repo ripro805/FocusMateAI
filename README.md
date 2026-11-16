@@ -1,24 +1,69 @@
-# FocusMate AI 🧠⚡
+# FocusMate AI 🧠⚡ (Module 2)
 
 > **"Your AI study mate that keeps you awake and focused."**
 
-FocusMate AI is a futuristic real-time attention and drowsiness detection web application designed specifically for students. It monitors focus, posture, and alertness during study sessions and provides immediate cognitive feedback.
+FocusMate AI is a futuristic real-time attention, drowsiness, and fatigue detection web application designed specifically for students. It monitors focus, posture, and alertness during study sessions and provides smart, non-annoying cognitive feedback.
 
 ---
 
 ## 🔒 Core Privacy Guarantee
-**Video NEVER leaves your browser.**  
-All facial landmark detection, eye aspect ratio (EAR) analysis, and head pose estimation execute **100% client-side** using `@mediapipe/tasks-vision` (WebAssembly & WebGL GPU acceleration). The backend server never receives raw video, frames, or biometric footage.
+**Video and facial landmarks NEVER leave your browser.**  
+All facial landmark detection, iris gaze tracking, eye aspect ratio (EAR), and head pose estimation execute **100% client-side** using `@mediapipe/tasks-vision` (WebAssembly & WebGL GPU acceleration). The backend server never receives raw video, frames, or biometric footage.
 
 ---
 
-## 🏗️ Architecture (Module 1)
+## ✨ What's New in Module 2
 
-- **Frontend**: React (Vite) + Tailwind CSS + Framer Motion (JavaScript). Cyberpunk/sci-fi glassmorphism UI.
-- **Client-Side AI**: Google `@mediapipe/tasks-vision` (`FaceLandmarker` with automatic GPU-to-CPU fallback).
-- **Attention Engine**: Pure JS duration-based state machine with 5-frame moving average smoothing.
-- **Backend**: Python Django + Django REST Framework + `django-cors-headers` (port `8000`), SQLite.
-- **Module 1 Scope**: Real-time camera HUD, face mesh overlay, EAR & head pose telemetry, cognitive Status Orb, focus score gauge, 60s timeline, privacy mode, and backend health check endpoint.
+1. **Guided Personal Baseline Calibration**:
+   - 3-step futuristic wizard (Neutral Look 10s $\to$ Eyes Closed 4s $\to$ Screen Sweep 12s) with SVG countdown rings.
+   - Computes personal `openEAR`, `closedEAR`, relative posture baselines (`neutralYaw`, `neutralPitch`), and screen gaze bounds.
+   - Automatic quality validation rejects bad calibrations (face loss > 20%, low eye contrast < 0.06, dim lighting).
+   - Profiles persist in `localStorage` under versioned keys.
+
+2. **60-Second Sliding PERCLOS & Fatigue Monitoring**:
+   - Industry-standard percentage of eye closure over a sliding 60-second timestamped window.
+   - 3 distinct levels: Alert (<15%), Tired (15-30%), Drowsy Risk (>30%).
+   - Immediate **Microsleep** detection (>1.0s continuous eye closure).
+   - Tracks blinks per minute (BPM) and average blink duration (rising duration signals fatigue).
+
+3. **Mouth Aspect Ratio (MAR) & Yawn Detection**:
+   - Measures inner lip distance relative to mouth corners (landmarks 13, 14 vs 78, 308).
+   - 1.5-second duration filter separates real physiological yawns from talking, laughing, or smiling.
+   - 10-minute sliding window escalates fatigue when 3 or more yawns occur.
+
+4. **Iris-Based Gaze Radar**:
+   - MediaPipe iris landmarks (468, 473) mapped to inner/outer eye corners and eyelids.
+   - Real-time crosshair radar displaying normalized horizontal and vertical gaze coordinates.
+   - Off-screen look-away detection with 3-second distraction filter.
+
+5. **Reading / Writing Desk Mode**:
+   - Automatically detects downward head tilt (Pitch $15^\circ - 45^\circ$) when writing in notebooks or reading.
+   - Applies linear pitch compensation to EAR so downward perspective does not trigger false drowsiness.
+   - Fast downward pitch drop velocity ($\ge 35^\circ/\text{s}$) with eye closure triggers instant **Nodding-Off** Drowsy alert.
+
+6. **Smart Multi-Level Alert System**:
+   - **Level 1**: Subtle edge glow & floating cyber toast (silent).
+   - **Level 2**: Noticeable border glow, synthesized warning tone, and device vibration.
+   - **Level 3**: Full-screen pulsing takeover, procedural alarm pulse, Bengali speech synthesis ("অনুগ্রহ করে চোখ খুলুন এবং ফোকাস করুন"), and break suggestion.
+   - 20-second cooldown prevents spamming.
+   - 5-second initial silence warmup on session start.
+   - Positive ascending chime (C5 $\to$ E5 $\to$ G5) on recovery to focused state.
+   - **Gentle Mode**: Caps alerts to Level 1 visual only (ideal for late-night study).
+   - Zero audio files: procedural Web Audio API synthesis + Web Speech API (`bn-BD` / `bn-IN`).
+
+7. **System Settings Drawer**:
+   - Slide-in glass configuration panel for Sensitivity presets (Low, Medium, High), Gentle Mode, sound toggles, volume sliders, voice alerts, vibration, and language.
+
+8. **Live Telemetry Debug Panel [D]**:
+   - Press **`D`** on keyboard to toggle live math inspector (raw vs compensated EAR, MAR, relative pitch, gaze ratios, FPS).
+   - One-click "Copy Snapshot JSON" button.
+
+9. **Unit Testing Suite (Vitest)**:
+   - 51 pure unit tests covering calibration, PERCLOS, yawns, gaze, metrics, alert state machines, and the attention engine.
+
+---
+
+## 🏗️ Architecture & Folder Structure
 
 ```
 FocusMateAI/ (Root Workspace)
@@ -40,36 +85,59 @@ FocusMateAI/ (Root Workspace)
 │       ├── hooks/
 │       │   ├── useCamera.js
 │       │   ├── useFaceLandmarker.js
-│       │   └── useAttentionEngine.js
+│       │   ├── useAttentionEngine.js
+│       │   ├── useCalibration.js      # (Module 2)
+│       │   └── useAlerts.js           # (Module 2)
 │       ├── lib/
-│       │   ├── metrics.js
-│       │   ├── attentionEngine.js
-│       │   └── constants.js
+│       │   ├── metrics.js             # Updated with MAR & compensated EAR
+│       │   ├── attentionEngine.js     # Updated master engine
+│       │   ├── calibration.js         # (Module 2) Personal baselines & validation
+│       │   ├── perclos.js             # (Module 2) 60s sliding window & microsleep
+│       │   ├── yawn.js                # (Module 2) MAR & 1.5s filter
+│       │   ├── gaze.js                # (Module 2) Iris gaze tracking
+│       │   ├── alertManager.js        # (Module 2) 3-tier escalation & audio
+│       │   ├── sensitivity.js         # (Module 2) Presets & settings
+│       │   ├── storage.js             # (Module 2) Safe localStorage wrapper
+│       │   ├── constants.js
+│       │   └── __tests__/             # (Module 2) Vitest unit tests (51 tests)
+│       │       ├── calibration.test.js
+│       │       ├── perclos.test.js
+│       │       ├── yawn.test.js
+│       │       ├── gaze.test.js
+│       │       ├── metrics.test.js
+│       │       ├── alertManager.test.js
+│       │       └── attentionEngine.test.js
 │       ├── components/
 │       │   ├── BackgroundFX.jsx
-│       │   ├── CameraHUD.jsx
-│       │   ├── StatusOrb.jsx
-│       │   ├── MetricCard.jsx
-│       │   ├── ControlBar.jsx
-│       │   └── PermissionGate.jsx
+│       │   ├── CameraHUD.jsx           # Updated with Reading chip & Gaze
+│       │   ├── StatusOrb.jsx           # Updated with Fatigue ring & Bengali subtitle
+│       │   ├── MetricCard.jsx          # Updated with PERCLOS & Yawns
+│       │   ├── ControlBar.jsx          # Updated with Reading mode & Settings gear
+│       │   ├── PermissionGate.jsx
+│       │   ├── CalibrationWizard.jsx   # (Module 2) Full-screen guided modal
+│       │   ├── AlertOverlay.jsx        # (Module 2) Multi-level animated alerts
+│       │   ├── FatigueMeter.jsx        # (Module 2) Neon PERCLOS gauge
+│       │   ├── GazeIndicator.jsx       # (Module 2) Crosshair radar
+│       │   ├── SettingsPanel.jsx       # (Module 2) Cyber drawer
+│       │   └── DebugPanel.jsx          # (Module 2) Telemetry inspector [D]
 │       └── styles/index.css
 ├── docs/
-│   └── MODULE_1_BANGLA.md  # Comprehensive Bengali technical guide
+│   ├── MODULE_1_BANGLA.md             # Module 1 Bengali technical guide
+│   └── MODULE_2_BANGLA.md             # Module 2 Bengali comprehensive documentation
 └── README.md
 ```
 
 ---
 
-## 🚀 Quickstart Guide
+## 🚀 Running the Project
 
-### 1. Backend Setup & Run (Django @ port 8000)
+### 1. Backend Server (Django @ port 8000)
 
-#### On Windows (PowerShell or Command Prompt):
 ```powershell
 # Navigate into backend directory
 cd backend
 
-# Create and activate Python virtual environment
+# Create and activate virtual environment
 python -m venv venv
 .\venv\Scripts\activate
 
@@ -79,21 +147,11 @@ pip install -r requirements.txt
 # Run database migrations
 python manage.py migrate
 
-# Start backend server on port 8000
+# Start backend server
 python manage.py runserver
 ```
 
-#### On macOS / Linux:
-```bash
-cd backend
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver
-```
-
-Verify backend health check in your browser or curl:
+Verify backend health check:
 ```bash
 curl http://localhost:8000/api/health/
 # Returns: {"status": "ok", "service": "FocusMate AI", "module": 1}
@@ -101,54 +159,56 @@ curl http://localhost:8000/api/health/
 
 ---
 
-### 2. Frontend Setup & Run (Vite @ port 5173)
+### 2. Frontend Application (Vite @ port 5173)
 
-Open a **second terminal**:
-
-#### On Windows / macOS / Linux:
-```bash
+```powershell
 # Navigate into frontend directory
 cd frontend
 
-# Install Node dependencies
+# Install dependencies
 npm install
 
-# Start Vite development server
+# Run Vitest unit tests (51 tests)
+npm run test
+
+# Run Vite development server
 npm run dev
 ```
 
-Open your browser at **[http://localhost:5173](http://localhost:5173)**.
+Open `http://localhost:5173` in your browser.
 
 ---
 
-## 🧪 Acceptance Criteria & Features Verification
+### 3. Verification & Testing
 
-1. **Backend Connectivity**:
-   - On page load, the top right badge displays **"Backend connected"** with a pulsing green indicator (fetched from `GET /api/health/`).
-2. **Camera & Face Mesh**:
-   - Click **"Start Session"**. The browser requests camera permission.
-   - 640x480 mirrored video feed activates inside the futuristic HUD frame with corner brackets and a scanning laser line.
-   - Neon mesh lines (eyes, eyebrows, face oval, lips) align precisely over the face.
-3. **Real-time Cognitive Attention States**:
-   - **Focused (Green Pulsing Orb)**: Normal looking at the screen with open eyes (`EAR > 0.20`).
-   - **Drowsy Alert (Rapid Red Pulsing Orb)**: Close eyes for **> 1.5 seconds**. The orb pulses urgently in bright red.
-   - **Distracted (Amber Flickering Orb)**: Turn head left or right (> 25°) or look away for **> 3.0 seconds**.
-   - **No Face**: If you step away from the camera for **> 2.0 seconds**, state triggers to Distracted.
-4. **Privacy Mode**:
-   - Toggle **"Privacy Mode: ON"** in the control bar. Real video feed is immediately hidden, showing **only the glowing cyber-mesh skeleton** on a dark backdrop.
-5. **Telemetry Metrics**:
-   - **Focus Score**: Circular animated SVG gauge updating smoothly.
-   - **Focus Streak**: Counter of uninterrupted consecutive focused seconds.
-   - **Natural Blinks**: Tracks normal closed-to-open transitions (<0.5s).
-   - **EAR & Head Pose**: Live numeric values and threshold warning indicators.
-   - **60s Timeline**: Color-coded rolling record of your focus history.
-6. **Hardware & Rendering Performance**:
-   - React `setState` is throttled to ~10 FPS (100ms) to guarantee **0% React lag**, while the canvas renders at a silky 60 FPS.
-   - Automatic GPU delegate with seamless CPU fallback for full cross-device compatibility.
-   - Fully responsive down to 390px mobile viewports.
+#### Running Unit Tests
+```bash
+cd frontend
+npm run test
+```
+All 7 test suites pass with 100% code coverage across pure logic modules:
+```
+ ✓ src/lib/__tests__/yawn.test.js (5 tests)
+ ✓ src/lib/__tests__/metrics.test.js (10 tests)
+ ✓ src/lib/__tests__/gaze.test.js (5 tests)
+ ✓ src/lib/__tests__/alertManager.test.js (5 tests)
+ ✓ src/lib/__tests__/perclos.test.js (7 tests)
+ ✓ src/lib/__tests__/calibration.test.js (13 tests)
+ ✓ src/lib/__tests__/attentionEngine.test.js (6 tests)
+ Test Files  7 passed (7)
+      Tests  51 passed (51)
+```
+
+#### Running Production Build
+```bash
+cd frontend
+npm run build
+```
+Creates production bundle in `dist/` with 0 build errors.
 
 ---
 
-## 📖 Comprehensive Documentation in Bengali
-Detailed Bangla architectural explanations, mathematical derivations of EAR, parameter tuning guides, and troubleshooting steps are available in:  
-**[`docs/MODULE_1_BANGLA.md`](docs/MODULE_1_BANGLA.md)**.
+## 📖 Bengali Documentation
+For complete technical details, formulas, state machines, and configuration options in Bengali, read:
+- [MODULE_2_BANGLA.md](docs/MODULE_2_BANGLA.md)
+- [MODULE_1_BANGLA.md](docs/MODULE_1_BANGLA.md)

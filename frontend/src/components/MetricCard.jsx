@@ -1,12 +1,15 @@
 /**
- * FocusMate AI - MetricCard & Metrics Grid Components
+ * FocusMate AI - MetricCard & Metrics Grid Components (Module 2 Updated)
  * Neon sci-fi metrics displaying real-time cognitive metrics:
- * Focus Score Circular Gauge, Streak, Blinks, EAR, Yaw/Pitch, and 60-second State Timeline.
+ * Focus Score Circular Gauge, Streak, Blinks & Blink Rate, EAR & Threshold,
+ * Yawn Counter (10m), PERCLOS Fatigue Meter, Gaze Radar, Head Pose, and 60-second State Timeline.
  */
 
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ATTENTION_STATES, EAR_THRESHOLD, YAW_LIMIT, PITCH_LIMIT } from '../lib/constants';
+import { FatigueMeter } from './FatigueMeter';
+import { GazeIndicator } from './GazeIndicator';
 
 /**
  * Animated SVG Circular Progress Gauge for Focus Score.
@@ -14,7 +17,7 @@ import { ATTENTION_STATES, EAR_THRESHOLD, YAW_LIMIT, PITCH_LIMIT } from '../lib/
 export function CircularGauge({ value = 100, size = 110, strokeWidth = 8 }) {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const clampedValue = Math.max(0, Math.min(100, value));
+  const clampedValue = Math.max(0, Math.min(100, Math.round(value)));
   const strokeDashoffset = circumference - (clampedValue / 100) * circumference;
 
   let gaugeColor = '#34d399'; // Emerald Focus
@@ -139,26 +142,37 @@ function formatDuration(seconds) {
 }
 
 /**
- * Master Grid of all telemetry cards.
+ * Master Grid of all telemetry cards for Module 2.
  */
 export function MetricsGrid({
   focusScore = 100,
   focusStreak = 0,
   bestFocusStreak = 0,
   blinkCount = 0,
+  blinkRate = 0,
+  avgBlinkDurationMs = 0,
   smoothedEAR = 0.30,
+  earThreshold = EAR_THRESHOLD,
   smoothedYaw = 0,
   smoothedPitch = 0,
   timeline = [],
   totalActiveTime = 0,
+  // Module 2 Props:
+  perclos = 0,
+  microsleepDetected = false,
+  yawnCount10m = 0,
+  isYawning = false,
+  mar = 0,
+  gaze = null,
+  isReadingMode = false,
 }) {
-  const isEyeClosed = smoothedEAR < EAR_THRESHOLD;
+  const isEyeClosed = smoothedEAR < earThreshold;
   const isYawExceeded = Math.abs(smoothedYaw) > YAW_LIMIT;
   const isPitchExceeded = Math.abs(smoothedPitch) > PITCH_LIMIT;
 
   return (
     <div className="w-full flex flex-col gap-4">
-      {/* Top Grid of 4 Key Cards */}
+      {/* Top Grid of 4 Key Core Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* 1. Focus Score Gauge */}
         <MetricCard
@@ -222,92 +236,115 @@ export function MetricsGrid({
                 }`}
                 style={{ width: `${Math.min(100, (smoothedEAR / 0.4) * 100)}%` }}
               />
-              {/* Threshold indicator line at 0.20 */}
+              {/* Threshold indicator line */}
               <div
                 className="absolute top-0 bottom-0 w-[2px] bg-red-400 z-10"
-                style={{ left: `${(EAR_THRESHOLD / 0.4) * 100}%` }}
-                title={`Drowsy Threshold: ${EAR_THRESHOLD}`}
+                style={{ left: `${(earThreshold / 0.4) * 100}%` }}
+                title={`Threshold: ${earThreshold.toFixed(2)}`}
               />
             </div>
             <div className="flex justify-between text-[10px] font-mono text-slate-400 mt-1">
-              <span>Closed &lt; 0.20</span>
-              <span>Open &gt; 0.25</span>
+              <span>Limit: &lt; {earThreshold.toFixed(2)}</span>
+              <span>{isReadingMode ? 'Compensated' : 'Standard'}</span>
             </div>
           </div>
         </MetricCard>
 
-        {/* 4. Natural Blinks Count */}
+        {/* 4. Yawn Counter Card */}
         <MetricCard
-          title="Blink Counter"
+          title="Yawn Counter"
           icon={
-            <svg className="w-4 h-4 text-violet-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243" />
+            <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
           }
         >
           <div className="my-auto">
-            <div className="font-heading text-2xl font-bold text-violet-400 drop-shadow-[0_0_8px_rgba(139,92,246,0.5)]">
-              {blinkCount}
+            <div className="flex items-baseline gap-2">
+              <span className={`font-heading text-2xl font-bold ${yawnCount10m >= 3 ? 'text-rose-400' : yawnCount10m > 0 ? 'text-amber-400' : 'text-slate-200'}`}>
+                {yawnCount10m}
+              </span>
+              <span className="text-[11px] font-mono text-slate-400">yawns / 10m</span>
             </div>
-            <p className="text-[11px] font-mono text-slate-400 mt-1">
-              Natural Blinks (&lt;0.5s)
-            </p>
-            <p className="text-[10px] text-slate-400 mt-0.5">
-              Normal rate: ~15-20 / min
-            </p>
+            <div className="text-[11px] font-mono text-slate-400 mt-1">
+              MAR: <span className="text-slate-200 font-bold">{mar.toFixed(2)}</span>
+              {isYawning && <span className="text-amber-400 ml-1.5 animate-pulse">● Open</span>}
+            </div>
+            <div className="text-[10px] text-slate-400 mt-0.5">
+              {yawnCount10m >= 3 ? 'Fatigue escalation active' : 'Normal drowsiness level'}
+            </div>
           </div>
         </MetricCard>
       </div>
 
-      {/* Head Pose Card (Yaw & Pitch) */}
-      <MetricCard
-        title="Head Orientation (Yaw & Pitch)"
-        icon={
-          <svg className="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5" />
-          </svg>
-        }
-      >
-        <div className="grid grid-cols-2 gap-4 py-1">
-          {/* Yaw */}
-          <div>
-            <div className="flex items-center justify-between text-xs font-mono mb-1">
-              <span className="text-slate-300">Yaw (Left/Right):</span>
-              <span className={`font-bold ${isYawExceeded ? 'text-amber-400' : 'text-cyan-300'}`}>
-                {smoothedYaw > 0 ? `+${smoothedYaw}° Right` : `${smoothedYaw}° Left`}
-              </span>
-            </div>
-            <div className="w-full bg-slate-800 rounded-full h-2 relative overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-150 ${
-                  isYawExceeded ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]' : 'bg-cyan-400'
-                }`}
-                style={{ width: `${Math.min(100, (Math.abs(smoothedYaw) / 45) * 100)}%` }}
-              />
-            </div>
-            <div className="text-[10px] font-mono text-slate-400 mt-1">Limit: ±{YAW_LIMIT}°</div>
-          </div>
+      {/* Module 2: Fatigue Meter (PERCLOS 60s) */}
+      <FatigueMeter
+        perclos={perclos}
+        blinkRate={blinkRate}
+        avgBlinkDurationMs={avgBlinkDurationMs}
+        microsleepDetected={microsleepDetected}
+      />
 
-          {/* Pitch */}
-          <div>
-            <div className="flex items-center justify-between text-xs font-mono mb-1">
-              <span className="text-slate-300">Pitch (Up/Down):</span>
-              <span className={`font-bold ${isPitchExceeded ? 'text-amber-400' : 'text-cyan-300'}`}>
-                {smoothedPitch > 0 ? `+${smoothedPitch}° Down` : `${smoothedPitch}° Up`}
-              </span>
+      {/* Middle Grid: Gaze Radar + Head Pose (Yaw & Pitch) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        {/* Gaze Radar Visualizer */}
+        <GazeIndicator
+          horizontal={gaze?.horizontal ?? 0.5}
+          vertical={gaze?.vertical ?? 0.5}
+          isLookingAtScreen={gaze?.isLookingAtScreen ?? true}
+          isDistracted={gaze?.isDistracted ?? false}
+        />
+
+        {/* Head Pose Card (Yaw & Pitch) */}
+        <MetricCard
+          title="Head Orientation (Yaw & Pitch)"
+          icon={
+            <svg className="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5" />
+            </svg>
+          }
+        >
+          <div className="grid grid-cols-2 gap-4 py-1">
+            {/* Yaw */}
+            <div>
+              <div className="flex items-center justify-between text-xs font-mono mb-1">
+                <span className="text-slate-300">Yaw:</span>
+                <span className={`font-bold ${isYawExceeded ? 'text-amber-400' : 'text-cyan-300'}`}>
+                  {smoothedYaw > 0 ? `+${smoothedYaw}° R` : `${smoothedYaw}° L`}
+                </span>
+              </div>
+              <div className="w-full bg-slate-800 rounded-full h-2 relative overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-150 ${
+                    isYawExceeded ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]' : 'bg-cyan-400'
+                  }`}
+                  style={{ width: `${Math.min(100, (Math.abs(smoothedYaw) / 45) * 100)}%` }}
+                />
+              </div>
+              <div className="text-[10px] font-mono text-slate-400 mt-1">Limit: ±{YAW_LIMIT}°</div>
             </div>
-            <div className="w-full bg-slate-800 rounded-full h-2 relative overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-150 ${
-                  isPitchExceeded ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]' : 'bg-cyan-400'
-                }`}
-                style={{ width: `${Math.min(100, (Math.abs(smoothedPitch) / 45) * 100)}%` }}
-              />
+
+            {/* Pitch */}
+            <div>
+              <div className="flex items-center justify-between text-xs font-mono mb-1">
+                <span className="text-slate-300">Pitch:</span>
+                <span className={`font-bold ${isPitchExceeded ? 'text-amber-400' : 'text-cyan-300'}`}>
+                  {smoothedPitch > 0 ? `+${smoothedPitch}° Down` : `${smoothedPitch}° Up`}
+                </span>
+              </div>
+              <div className="w-full bg-slate-800 rounded-full h-2 relative overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-150 ${
+                    isPitchExceeded ? 'bg-amber-400 shadow-[0_0_6px_#fbbf24]' : 'bg-cyan-400'
+                  }`}
+                  style={{ width: `${Math.min(100, (Math.abs(smoothedPitch) / 45) * 100)}%` }}
+                />
+              </div>
+              <div className="text-[10px] font-mono text-slate-400 mt-1">Limit: ±{PITCH_LIMIT}°</div>
             </div>
-            <div className="text-[10px] font-mono text-slate-400 mt-1">Limit: ±{PITCH_LIMIT}°</div>
           </div>
-        </div>
-      </MetricCard>
+        </MetricCard>
+      </div>
 
       {/* 60-Second Timeline Card */}
       <div className="p-4 rounded-xl cyber-glass border border-cyan-500/20">

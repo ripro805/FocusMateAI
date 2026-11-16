@@ -1,9 +1,12 @@
 /**
- * FocusMate AI - ControlBar Component
+ * FocusMate AI - ControlBar Component (Module 2 Updated)
  * Primary session management control deck:
  * - Start / Stop Study Session button
  * - Privacy Mode Toggle
- * - Sound Alerts Toggle (Module 1 UI placeholder for Module 2 audio cues)
+ * - Reading/Writing Mode quick button
+ * - Settings Gear Icon (opens Settings drawer)
+ * - Recalibrate Button
+ * - "Calibrate for better accuracy" hint chip if uncalibrated
  * - Reset Statistics
  */
 
@@ -16,14 +19,18 @@ export function ControlBar({
   onStop,
   privacyMode,
   onTogglePrivacy,
-  soundEnabled,
-  onToggleSound,
+  readingMode = 'auto',
+  onToggleReadingMode,
+  isReadingActive = false,
+  isCalibrated = false,
+  onOpenCalibration,
+  onOpenSettings,
   onReset,
   isLoadingModel,
 }) {
   return (
     <div className="w-full cyber-glass rounded-2xl p-4 border border-cyan-500/25 flex flex-wrap items-center justify-between gap-4 shadow-xl shadow-cyan-950/30">
-      {/* Left Action: Start / Stop Big Button */}
+      {/* Left Action: Start / Stop Big Button + Reset */}
       <div className="flex items-center gap-3">
         {!isActive ? (
           <button
@@ -58,49 +65,77 @@ export function ControlBar({
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
         </button>
+
+        {/* Module 2: Uncalibrated Hint Chip */}
+        {!isCalibrated && (
+          <button
+            onClick={onOpenCalibration}
+            className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 hover:bg-cyan-500/20 text-xs font-mono transition"
+            title="Calibrate your baseline for higher detection accuracy"
+          >
+            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+            <span>Calibrate for better accuracy ✨</span>
+          </button>
+        )}
       </div>
 
-      {/* Right Controls: Mode Toggles */}
-      <div className="flex items-center gap-4">
+      {/* Right Controls: Mode Toggles & Settings Gear */}
+      <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+        {/* Reading/Writing Mode Quick Toggle */}
+        <button
+          onClick={onToggleReadingMode}
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-mono font-medium border transition-all duration-200 ${
+            isReadingActive || readingMode === 'always'
+              ? 'bg-cyan-950/70 border-cyan-400 text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.3)]'
+              : 'bg-navy-900/60 border-slate-700 hover:border-slate-600 text-slate-300'
+          }`}
+          title="Reading/Writing Mode compensates EAR threshold for downward desk gaze"
+        >
+          <svg className="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span className="hidden sm:inline">Reading Mode:</span>
+          <span className="uppercase font-bold text-cyan-400">
+            {readingMode === 'auto' ? (isReadingActive ? 'AUTO (ACTIVE)' : 'AUTO') : readingMode}
+          </span>
+        </button>
+
         {/* Privacy Mode Toggle */}
         <button
           onClick={onTogglePrivacy}
-          className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-mono font-medium border transition-all duration-200 ${
+          className={`flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-mono font-medium border transition-all duration-200 ${
             privacyMode
               ? 'bg-violet-950/60 border-violet-500 text-violet-300 shadow-[0_0_15px_rgba(139,92,246,0.4)]'
               : 'bg-navy-900/60 border-slate-700 hover:border-slate-600 text-slate-300'
           }`}
+          title="Toggle Privacy Mode (Hides video feed, preserves 100% on-device detection)"
         >
           <div className={`w-2 h-2 rounded-full ${privacyMode ? 'bg-violet-400 animate-pulse' : 'bg-slate-500'}`} />
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            {privacyMode ? (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
-            ) : (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0zM2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-            )}
-          </svg>
-          <span>Privacy Mode: {privacyMode ? 'ON' : 'OFF'}</span>
+          <span className="hidden sm:inline">Privacy:</span>
+          <span>{privacyMode ? 'ON' : 'OFF'}</span>
         </button>
 
-        {/* Sound Toggle (Module 1 UI placeholder for Module 2 audio cues) */}
+        {/* Recalibrate Button */}
         <button
-          onClick={onToggleSound}
-          className={`flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-mono font-medium border transition-all duration-200 ${
-            soundEnabled
-              ? 'bg-cyan-950/60 border-cyan-500 text-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.3)]'
-              : 'bg-navy-900/60 border-slate-700 hover:border-slate-600 text-slate-300'
-          }`}
-          title="Sound alerts will play audio cues in Module 2"
+          onClick={onOpenCalibration}
+          className="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 hover:border-cyan-500/40 text-slate-300 hover:text-cyan-300 transition"
+          title="Open Calibration Wizard"
         >
-          <div className={`w-2 h-2 rounded-full ${soundEnabled ? 'bg-cyan-400 animate-pulse' : 'bg-slate-500'}`} />
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            {soundEnabled ? (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
-            ) : (
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
-            )}
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
           </svg>
-          <span>Sound Alerts: {soundEnabled ? 'ON' : 'MUTE'}</span>
+        </button>
+
+        {/* Settings Drawer Button */}
+        <button
+          onClick={onOpenSettings}
+          className="p-2.5 rounded-xl bg-slate-800/80 hover:bg-slate-700 border border-slate-700 hover:border-cyan-500/40 text-slate-300 hover:text-cyan-300 transition"
+          title="Open Settings"
+        >
+          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
         </button>
       </div>
     </div>

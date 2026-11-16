@@ -1,12 +1,20 @@
 /**
- * FocusMate AI - Metric Calculation Utilities
+ * FocusMate AI - Metric Calculation Utilities (Module 1 + Module 2)
  * 
- * 1. getEAR(landmarks): Eye Aspect Ratio calculation based on Soukupová & Čech (2016).
- * 2. getHeadPose(matrix, landmarks): Yaw and Pitch calculation from facial transformation matrix.
- * 3. getBrightness(video): Real-time frame luminance estimation for low-light alerts.
+ * 1. getEAR(landmarks): Eye Aspect Ratio based on Soukupová & Čech (2016).
+ * 2. getMAR(landmarks): Mouth Aspect Ratio for yawn and vocalization detection.
+ * 3. getHeadPose(matrix, landmarks): Yaw, Pitch, Roll calculation from transformation matrix.
+ * 4. getCompensatedEAR(rawEAR, relativePitch): Pitch-compensated EAR when looking down at notes.
+ * 5. getCompensatedThreshold(baseThreshold, relativePitch): Pitch-compensated threshold helper.
+ * 6. getBrightness(video): Real-time frame luminance estimation for low-light alerts.
  */
 
-import { LEFT_EYE_INDICES, RIGHT_EYE_INDICES } from './constants.js';
+import {
+  LEFT_EYE_INDICES,
+  RIGHT_EYE_INDICES,
+  MOUTH_INDICES,
+  READING_PITCH_MIN,
+} from './constants.js';
 
 /**
  * Compute Euclidean distance between two 2D points.
@@ -14,7 +22,7 @@ import { LEFT_EYE_INDICES, RIGHT_EYE_INDICES } from './constants.js';
  * @param {{x: number, y: number}} p2 
  * @returns {number}
  */
-function euclideanDist(p1, p2) {
+export function euclideanDist(p1, p2) {
   const dx = p1.x - p2.x;
   const dy = p1.y - p2.y;
   return Math.sqrt(dx * dx + dy * dy);
@@ -78,34 +86,113 @@ export function getEAR(landmarks) {
 }
 
 /**
- * Derives Yaw and Pitch angles (in degrees) from the MediaPipe Facial Transformation Matrix.
+ * Calculates Mouth Aspect Ratio (MAR) for yawn and speech detection.
+ * Uses inner lip landmarks:
+ * Inner upper lip (13), Inner lower lip (14)
+ * Left mouth corner (78), Right mouth corner (308)
  * 
- * Math & Conventions:
- * MediaPipe FaceLandmarker returns a 4x4 transformation matrix in column-major order:
- * | m0  m4  m8  m12 |
- * | m1  m5  m9  m13 |
- * | m2  m6  m10 m14 |
- * | m3  m7  m11 m15 |
+ * MAR Formula:
+ *           ||p13 - p14||
+ *   MAR = -----------------
+ *           ||p78 - p308||
  * 
- * Rotation submatrix R:
- *   R00 = m[0], R01 = m[4], R02 = m[8]
- *   R10 = m[1], R11 = m[5], R12 = m[9]
- *   R20 = m[2], R21 = m[6], R22 = m[10]
+ * Neutral mouth: 0.10 - 0.25
+ * Talking/Smiling: 0.25 - 0.45
+ * Yawning: > 0.55
  * 
- * Sign Conventions Required:
+ * @param {Array<{x: number, y: number}>} landmarks 
+ * @returns {number}
+ */
+export function getMAR(landmarks) {
+  if (!landmarks || landmarks.length < 350) {
+    return 0.2;
+  }
+
+  const pUpper = landmarks[MOUTH_INDICES.innerUpper];
+  const pLower = landmarks[MOUTH_INDICES.innerLower];
+  const pLeft = landmarks[MOUTH_INDICES.leftCorner];
+  const pRight = landmarks[MOUTH_INDICES.rightCorner];
+
+  if (!pUpper || !pLower || !pLeft || !pRight) {
+    return 0.2;
+  }
+
+  const verticalOpening = euclideanDist(pUpper, pLower);
+  const horizontalWidth = euclideanDist(pLeft, pRight);
+
+  if (horizontalWidth < 1e-6) return 0.2;
+
+  const mar = verticalOpening / horizontalWidth;
+  return Math.round(mar * 1000) / 1000;
+}
+
+/**
+ * Pitch-Compensated EAR Calculation.
+ * 
+ * Problem:
+ * When a student looks down at a textbook or notes (positive pitch ~15° to 45°),
+ * the camera perspective foreshortens the palpebral fissure (vertical eyelid distance),
+ * making completely open eyes appear artificially narrow (e.g., dropping from 0.28 to 0.17).
+ * This produces false drowsiness alerts.
+ * 
+ * Solution:
+ * We apply a documented linear compensation factor above READING_PITCH_MIN (15°):
+ *   compensationFactor = 1.0 + min(0.35, max(0, (relativePitch - 15) * 0.010))
+ *   compensatedEAR = rawEAR * compensationFactor
+ * 
+ * Example:
+ *   relativePitch = 30°
+ *   factor = 1.0 + (30 - 15) * 0.010 = 1.15
+ *   rawEAR 0.18 becomes 0.207 (preventing false alert while looking down at a book).
+ * 
+ * @param {number} rawEAR 
+ * @param {number} relativePitch - Pitch relative to calibrated neutral posture (degrees)
+ * @returns {number} Compensated EAR
+ */
+export function getCompensatedEAR(rawEAR, relativePitch = 0) {
+  if (relativePitch <= READING_PITCH_MIN) {
+    return rawEAR;
+  }
+
+  const pitchDelta = relativePitch - READING_PITCH_MIN;
+  // Maximum +35% expansion at 50° down
+  const compensationFactor = 1.0 + Math.min(0.35, Math.max(0, pitchDelta * 0.010));
+  const compensated = rawEAR * compensationFactor;
+  return Math.round(compensated * 1000) / 1000;
+}
+
+/**
+ * Alternative helper: returns pitch-compensated EAR threshold for comparison.
+ * @param {number} baseThreshold 
+ * @param {number} relativePitch 
+ * @returns {number}
+ */
+export function getCompensatedThreshold(baseThreshold, relativePitch = 0) {
+  if (relativePitch <= READING_PITCH_MIN) {
+    return baseThreshold;
+  }
+
+  const pitchDelta = relativePitch - READING_PITCH_MIN;
+  const compensationFactor = 1.0 + Math.min(0.35, Math.max(0, pitchDelta * 0.010));
+  return Math.round((baseThreshold / compensationFactor) * 1000) / 1000;
+}
+
+/**
+ * Derives Yaw and Pitch angles (in degrees) from MediaPipe Facial Transformation Matrix.
+ * 
+ * Conventions:
  * - Turning head RIGHT => Positive Yaw (+degrees)
  * - Turning head LEFT  => Negative Yaw (-degrees)
  * - Looking DOWN       => Positive Pitch (+degrees)
  * - Looking UP         => Negative Pitch (-degrees)
  * 
- * @param {Object|Array} matrixObj - MediaPipe facialTransformationMatrixes[0]
- * @param {Array} [landmarks] - Optional fallback 3D landmarks if matrix is absent
+ * @param {Object|Array} matrixObj 
+ * @param {Array} [landmarks] 
  * @returns {{yaw: number, pitch: number, roll: number}}
  */
 export function getHeadPose(matrixObj, landmarks) {
   let m = null;
 
-  // Extract raw 16-element array from MediaPipe matrix representation
   if (matrixObj) {
     if (Array.isArray(matrixObj)) {
       m = matrixObj;
@@ -115,24 +202,20 @@ export function getHeadPose(matrixObj, landmarks) {
   }
 
   if (m && m.length >= 16) {
-    // Column-major representation
+    // Column-major representation in MediaPipe
     const r00 = m[0], r01 = m[4], r02 = m[8];
     const r10 = m[1], r11 = m[5], r12 = m[9];
     const r20 = m[2], r21 = m[6], r22 = m[10];
 
     // Pitch: Rotation around X-axis.
-    // Looking DOWN tilts head forward/down, making r12 negative in standard right-handed camera space.
-    // Using atan2(-r12, sqrt(r02^2 + r22^2)) guarantees looking down yields positive pitch (+degrees).
     const pitchRad = Math.atan2(-r12, Math.sqrt(r02 * r02 + r22 * r22));
     const pitchDeg = pitchRad * 180 / Math.PI;
 
     // Yaw: Rotation around Y-axis.
-    // Turning head RIGHT rotates around Y axis, making r02 positive in standard right-handed camera space.
-    // Using atan2(r02, r22) guarantees turning right yields positive yaw (+degrees).
     const yawRad = Math.atan2(r02, r22);
     const yawDeg = yawRad * 180 / Math.PI;
 
-    // Roll: Rotation around Z-axis (head tilt left/right)
+    // Roll: Rotation around Z-axis.
     const rollRad = Math.atan2(r10, r00);
     const rollDeg = rollRad * 180 / Math.PI;
 
@@ -143,27 +226,23 @@ export function getHeadPose(matrixObj, landmarks) {
     };
   }
 
-  // Geometric Fallback: calculate rough head pose using 3D facial landmarks if matrix is unavailable
+  // Geometric Fallback
   if (landmarks && landmarks.length >= 468) {
-    const noseTip = landmarks[1];        // Nose tip
-    const chin = landmarks[152];         // Chin bottom
-    const forehead = landmarks[10];      // Forehead top
-    const leftCheek = landmarks[263];    // Left eye outer corner
-    const rightCheek = landmarks[33];    // Right eye outer corner
+    const noseTip = landmarks[1];
+    const chin = landmarks[152];
+    const forehead = landmarks[10];
+    const leftCheek = landmarks[263];
+    const rightCheek = landmarks[33];
 
     if (noseTip && chin && forehead && leftCheek && rightCheek) {
-      // Yaw calculation from nose offset relative to eye outer corners
       const eyeCenterX = (leftCheek.x + rightCheek.x) / 2;
       const eyeDist = Math.abs(leftCheek.x - rightCheek.x) || 0.1;
       const xDiff = (noseTip.x - eyeCenterX) / eyeDist;
-      // In mirrored video, nose shifting left on screen corresponds to user turning right
       const fallbackYaw = -xDiff * 75;
 
-      // Pitch calculation from nose vertical position relative to forehead-chin axis
       const faceCenterY = (forehead.y + chin.y) / 2;
       const faceHeight = Math.abs(chin.y - forehead.y) || 0.1;
       const yDiff = (noseTip.y - faceCenterY) / faceHeight;
-      // Nose moving down on screen = looking down = positive pitch
       const fallbackPitch = (yDiff - 0.05) * 80;
 
       return {
@@ -177,7 +256,7 @@ export function getHeadPose(matrixObj, landmarks) {
   return { yaw: 0, pitch: 0, roll: 0 };
 }
 
-// Reusable offscreen canvas for brightness calculation to minimize garbage collection
+// Reusable offscreen canvas for brightness calculation
 let offscreenCanvas = null;
 let offscreenCtx = null;
 const SAMPLE_WIDTH = 64;
@@ -187,15 +266,12 @@ const SAMPLE_HEIGHT = 48;
  * Estimates average frame brightness using an offscreen canvas sampling approach.
  * Returns an average luminance value between 0 (pitch dark) and 255 (blinding light).
  * 
- * Luminance Formula (ITU-R BT.601 standard):
- *   Y = 0.299 * R + 0.587 * G + 0.114 * B
- * 
  * @param {HTMLVideoElement} videoElement
  * @returns {number} Average brightness (0-255)
  */
 export function getBrightness(videoElement) {
   if (!videoElement || videoElement.readyState < 2 || !videoElement.videoWidth) {
-    return 100; // Safe default during initialization
+    return 100;
   }
 
   try {
@@ -208,7 +284,6 @@ export function getBrightness(videoElement) {
 
     if (!offscreenCtx) return 100;
 
-    // Downscale draw to 64x48 for ultra-fast GPU-to-CPU readback
     offscreenCtx.drawImage(videoElement, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT);
     const frameData = offscreenCtx.getImageData(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT).data;
 
@@ -219,13 +294,11 @@ export function getBrightness(videoElement) {
       const r = frameData[i];
       const g = frameData[i + 1];
       const b = frameData[i + 2];
-      // Perceived human luminance formula
       totalLuminance += 0.299 * r + 0.587 * g + 0.114 * b;
     }
 
     return Math.round(totalLuminance / totalPixels);
   } catch (err) {
-    // Canvas security or context error fallback
     return 100;
   }
 }

@@ -1,10 +1,16 @@
 /**
- * FocusMate AI - Module 1 Master Application
- * Real-time attention and drowsiness detection web app for students.
+ * FocusMate AI - Module 2 Master Application
+ * Real-time attention, drowsiness & fatigue detection web app for students.
  * 
- * Core Guarantee:
- * ALL face detection runs in the BROWSER using MediaPipe Tasks Vision.
- * Video NEVER leaves the browser.
+ * Module 2 Enhancements:
+ * - Personal Baseline Calibration Wizard (open/closed EAR, posture offsets, screen bounds)
+ * - 60s Sliding PERCLOS Fatigue Meter, Microsleep, Blink Duration & Rate
+ * - MAR & 1.5s Yawn Detection (10-minute fatigue count)
+ * - Iris-based Gaze Radar (on-screen vs distracted)
+ * - Reading / Writing Desk Mode (Linear Pitch-Compensated EAR & Nodding-Off Drop Trigger)
+ * - Smart Multi-Level Alert System (L1 toast/glow, L2 tone/vibe, L3 voice/screen takeover)
+ * - Cyberpunk Settings Drawer & Live Telemetry Debug Panel [D]
+ * - 100% On-Device WebAssembly Vision & Web Audio Sound Synthesis
  */
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -14,8 +20,11 @@ import { motion } from 'framer-motion';
 import { useCamera } from './hooks/useCamera';
 import { useFaceLandmarker } from './hooks/useFaceLandmarker';
 import { useAttentionEngine } from './hooks/useAttentionEngine';
+import { useCalibration } from './hooks/useCalibration';
+import { useAlerts } from './hooks/useAlerts';
 import { checkBackendHealth } from './api/client';
 import { ATTENTION_STATES } from './lib/constants';
+import { loadSettings, saveSettings } from './lib/sensitivity';
 
 // UI Components
 import { BackgroundFX } from './components/BackgroundFX';
@@ -24,11 +33,22 @@ import { StatusOrb } from './components/StatusOrb';
 import { MetricsGrid } from './components/MetricCard';
 import { ControlBar } from './components/ControlBar';
 import { PermissionGate } from './components/PermissionGate';
+import { CalibrationWizard } from './components/CalibrationWizard';
+import { AlertOverlay } from './components/AlertOverlay';
+import { SettingsPanel } from './components/SettingsPanel';
+import { DebugPanel } from './components/DebugPanel';
 
 export default function App() {
-  // Local UI settings
+  // Local Settings & State
+  const [settings, setSettings] = useState(() => loadSettings());
   const [privacyMode, setPrivacyMode] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isDebugOpen, setIsDebugOpen] = useState(false);
+  const [fps, setFps] = useState(60);
+
+  // FPS calculation references
+  const fpsFrameCountRef = useRef(0);
+  const fpsLastTimeRef = useRef(performance.now());
 
   // Backend Connectivity Health Status
   const [backendStatus, setBackendStatus] = useState({
@@ -61,14 +81,53 @@ export default function App() {
     detect: detectFace,
   } = useFaceLandmarker();
 
-  // 3. Attention Engine & Analytics Loop Hook
+  // 3. Calibration Wizard Hook
+  const {
+    isWizardOpen,
+    currentStep,
+    countdown,
+    profile,
+    error: calibrationError,
+    openWizard,
+    closeWizard,
+    skipCalibration,
+    startStep,
+    restartCalibration,
+    finishAndSaveProfile,
+    resetToDefaults: resetCalibrationProfile,
+    feedFrame,
+  } = useCalibration();
+
+  // 4. Alert System Hook
+  const {
+    activeAlert,
+    unlockAudio,
+    startSession: startAlertSession,
+    stopSession: stopAlertSession,
+    processEngineState,
+    dismissAlert,
+  } = useAlerts({ settings });
+
+  // 5. Attention Engine & Analytics Loop Hook
   const { engineState, resetSession } = useAttentionEngine({
     videoRef,
     canvasRef,
     isRunning: isCameraActive,
     privacyMode,
     detectFace,
+    calibrationProfile: profile,
+    sensitivity: settings.sensitivity,
+    gentleMode: settings.gentleMode,
+    manualReadingMode: settings.readingMode === 'always',
+    onFrameData: feedFrame,
   });
+
+  // Sync engine state to alert manager
+  useEffect(() => {
+    if (isCameraActive) {
+      processEngineState(engineState, engineState.reasons);
+    }
+  }, [isCameraActive, engineState, processEngineState]);
 
   // Check backend health on initial load
   useEffect(() => {
@@ -104,18 +163,82 @@ export default function App() {
     };
   }, []);
 
+  // Keyboard shortcut listener: 'D' for Debug Panel
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
+      if (e.key === 'd' || e.key === 'D') {
+        setIsDebugOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  // Update Settings handler
+  const handleUpdateSetting = (key, val) => {
+    const updated = { ...settings, [key]: val };
+    setSettings(updated);
+    saveSettings(updated);
+  };
+
+  // Reset Settings to defaults
+  const handleResetDefaults = () => {
+    const def = {
+      sensitivity: 'medium',
+      gentleMode: false,
+      soundEnabled: true,
+      voiceAlerts: true,
+      volume: 0.7,
+      vibration: true,
+      readingMode: 'auto',
+      language: 'bn',
+    };
+    setSettings(def);
+    saveSettings(def);
+  };
+
   // Handle Start Session
   const handleStartSession = async () => {
+    unlockAudio();
     const success = await startCamera();
     if (success) {
       resetSession();
+      startAlertSession();
     }
   };
 
   // Handle Stop Session
   const handleStopSession = () => {
     stopCamera();
+    stopAlertSession();
   };
+
+  // Open Calibration (ensure camera is live)
+  const handleOpenCalibration = async () => {
+    unlockAudio();
+    if (!isCameraActive) {
+      await startCamera();
+    }
+    openWizard();
+  };
+
+  // Measure rough render FPS
+  useEffect(() => {
+    let animId;
+    const updateFps = (now) => {
+      fpsFrameCountRef.current += 1;
+      const elapsed = now - fpsLastTimeRef.current;
+      if (elapsed >= 1000) {
+        setFps(Math.round((fpsFrameCountRef.current * 1000) / elapsed));
+        fpsFrameCountRef.current = 0;
+        fpsLastTimeRef.current = now;
+      }
+      animId = requestAnimationFrame(updateFps);
+    };
+    animId = requestAnimationFrame(updateFps);
+    return () => cancelAnimationFrame(animId);
+  }, []);
 
   // Container motion stagger variants
   const containerVariants = {
@@ -123,21 +246,27 @@ export default function App() {
     visible: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.12,
-        delayChildren: 0.1,
+        staggerChildren: 0.1,
+        delayChildren: 0.05,
       },
     },
   };
 
   const itemVariants = {
     hidden: { opacity: 0, y: 15 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: 'easeOut' } },
+    visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: 'easeOut' } },
   };
 
   return (
     <div className="relative min-h-screen text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
       {/* Background Atmosphere FX */}
       <BackgroundFX state={isCameraActive ? engineState.state : ATTENTION_STATES.IDLE} />
+
+      {/* Multi-Level Alert Overlay */}
+      <AlertOverlay
+        alert={activeAlert}
+        onDismiss={dismissAlert}
+      />
 
       {/* Camera Permission / Device Error Modal */}
       <PermissionGate
@@ -146,8 +275,55 @@ export default function App() {
         onDismiss={clearCameraError}
       />
 
+      {/* Calibration Wizard Modal */}
+      <CalibrationWizard
+        isOpen={isWizardOpen}
+        currentStep={currentStep}
+        countdown={countdown}
+        profile={profile}
+        error={calibrationError}
+        onStartStep={startStep}
+        onSkip={skipCalibration}
+        onClose={closeWizard}
+        onRestart={restartCalibration}
+        onFinish={finishAndSaveProfile}
+        onUseDefaults={resetCalibrationProfile}
+      />
+
+      {/* Slide-in Settings Drawer */}
+      <SettingsPanel
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        settings={settings}
+        onUpdateSetting={handleUpdateSetting}
+        onResetDefaults={handleResetDefaults}
+        onOpenCalibration={handleOpenCalibration}
+        onOpenDebug={() => setIsDebugOpen(true)}
+      />
+
+      {/* Floating Telemetry Debug Panel [D] */}
+      <DebugPanel
+        isOpen={isDebugOpen}
+        onClose={() => setIsDebugOpen(false)}
+        engineState={{
+          ...engineState,
+          yawnCount10m: engineState.sessionYawnCount,
+          microsleepDetected: engineState.isMicrosleep,
+          blinkRate: engineState.blinkRatePerMin,
+          avgBlinkDurationMs: (engineState.avgBlinkDurationS || 0) * 1000,
+          gaze: {
+            horizontal: engineState.gazeH,
+            vertical: engineState.gazeV,
+            isLookingAtScreen: engineState.isGazeOnScreen,
+          },
+        }}
+        calibrationProfile={profile}
+        activeSettings={settings}
+        fps={fps}
+      />
+
       {/* Top Sci-Fi Header */}
-      <header className="relative z-20 border-b border-cyan-500/15 bg-navy-950/60 backdrop-blur-xl sticky top-0 px-4 lg:px-8 py-3.5">
+      <header className="relative z-20 border-b border-cyan-500/15 bg-navy-950/60 backdrop-blur-xl sticky top-0 px-4 lg:px-8 py-3">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
           {/* Logo & Tagline */}
           <div className="flex items-center gap-3">
@@ -164,8 +340,13 @@ export default function App() {
                   FocusMate AI
                 </h1>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                  MODULE 1
+                  MODULE 2
                 </span>
+                {profile?.isCalibrated && (
+                  <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                    CALIBRATED
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-400 hidden sm:block">
                 Your AI study mate that keeps you awake and focused.
@@ -173,26 +354,36 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right Badges: Backend Connection Status + Privacy Lock */}
-          <div className="flex items-center gap-3">
+          {/* Right Badges & Action Shortcuts */}
+          <div className="flex items-center gap-2.5">
+            {/* Debug Panel Toggle Pill */}
+            <button
+              onClick={() => setIsDebugOpen((prev) => !prev)}
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 hover:border-cyan-500/40 text-[11px] font-mono text-slate-400 hover:text-cyan-300 transition"
+              title="Toggle Live Telemetry Debug Panel (or press 'D')"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+              <span>DEBUG [D]</span>
+            </button>
+
             {/* Privacy Guarantee Pill */}
             <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-mono text-emerald-300">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
               </svg>
-              <span>100% On-Device AI • Video Never Sent</span>
+              <span>100% On-Device AI</span>
             </div>
 
             {/* Backend Connectivity Badge */}
             <div
-              className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs font-mono border backdrop-blur-md transition-all ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border backdrop-blur-md transition-all ${
                 backendStatus.connected
                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                   : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
               }`}
               title={
                 backendStatus.connected
-                  ? 'Backend connected and responding at /api/health/'
+                  ? 'Backend health endpoint active at /api/health/'
                   : `Backend offline (${backendStatus.error || 'Cannot reach http://localhost:8000'})`
               }
             >
@@ -201,8 +392,20 @@ export default function App() {
                   backendStatus.connected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'
                 }`}
               />
-              <span>{backendStatus.connected ? 'Backend connected' : 'Backend offline'}</span>
+              <span className="hidden sm:inline">{backendStatus.connected ? 'Backend OK' : 'Offline'}</span>
             </div>
+
+            {/* Settings Gear Pill */}
+            <button
+              onClick={() => setIsSettingsOpen(true)}
+              className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition"
+              title="System Settings"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+            </button>
           </div>
         </div>
       </header>
@@ -223,14 +426,22 @@ export default function App() {
               onStop={handleStopSession}
               privacyMode={privacyMode}
               onTogglePrivacy={() => setPrivacyMode((prev) => !prev)}
-              soundEnabled={soundEnabled}
-              onToggleSound={() => setSoundEnabled((prev) => !prev)}
+              readingMode={settings.readingMode}
+              onToggleReadingMode={() => {
+                const modes = ['auto', 'always', 'off'];
+                const nextIdx = (modes.indexOf(settings.readingMode) + 1) % modes.length;
+                handleUpdateSetting('readingMode', modes[nextIdx]);
+              }}
+              isReadingActive={engineState.isReadingMode}
+              isCalibrated={Boolean(profile && profile.isCalibrated)}
+              onOpenCalibration={handleOpenCalibration}
+              onOpenSettings={() => setIsSettingsOpen(true)}
               onReset={resetSession}
               isLoadingModel={isModelLoading}
             />
           </motion.div>
 
-          {/* Model Loading / GPU / CPU Notification */}
+          {/* Model Loading / Error Notices */}
           {isModelLoading && (
             <motion.div
               variants={itemVariants}
@@ -260,8 +471,6 @@ export default function App() {
           )}
 
           {/* Central Workspace: Responsive Layout */}
-          {/* Mobile: camera on top, metrics cards below */}
-          {/* Desktop (lg): camera on left, status orb + metrics cards on right */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             {/* Left Column: Camera HUD (5 cols on large screens) */}
             <motion.div variants={itemVariants} className="lg:col-span-5 flex flex-col gap-4">
@@ -274,8 +483,17 @@ export default function App() {
                 isLowLight={engineState.isLowLight}
                 privacyMode={privacyMode}
                 smoothedEAR={engineState.smoothedEAR}
-                smoothedYaw={engineState.smoothedYaw}
-                smoothedPitch={engineState.smoothedPitch}
+                smoothedYaw={engineState.relativeYaw ?? engineState.smoothedYaw}
+                smoothedPitch={engineState.relativePitch ?? engineState.smoothedPitch}
+                isReadingMode={engineState.isReadingMode}
+                relativePitch={engineState.relativePitch ?? engineState.smoothedPitch}
+                mar={engineState.mar}
+                gaze={{
+                  horizontal: engineState.gazeH,
+                  vertical: engineState.gazeV,
+                  isLookingAtScreen: engineState.isGazeOnScreen,
+                }}
+                isYawning={engineState.isYawning}
               />
 
               {/* Hardware Acceleration & Pipeline Status Info */}
@@ -284,7 +502,7 @@ export default function App() {
                   <span className="w-2 h-2 rounded-full bg-cyan-400" />
                   ACCELERATION: <strong className="text-cyan-300">{delegateUsed || 'DETECTING'}</strong>
                 </span>
-                <span>468 FACIAL MESH NODES</span>
+                <span>468 NODES • 10 FPS REACT LOOP</span>
               </div>
             </motion.div>
 
@@ -294,6 +512,8 @@ export default function App() {
               <StatusOrb
                 state={engineState.state}
                 isActive={isCameraActive}
+                reasons={engineState.reasons}
+                fatigueLevel={engineState.fatigueLevel}
               />
 
               {/* Telemetry Metric Cards */}
@@ -302,11 +522,26 @@ export default function App() {
                 focusStreak={engineState.focusStreak}
                 bestFocusStreak={engineState.bestFocusStreak}
                 blinkCount={engineState.blinkCount}
+                blinkRate={engineState.blinkRatePerMin}
+                avgBlinkDurationMs={(engineState.avgBlinkDurationS || 0) * 1000}
                 smoothedEAR={engineState.smoothedEAR}
-                smoothedYaw={engineState.smoothedYaw}
-                smoothedPitch={engineState.smoothedPitch}
+                earThreshold={engineState.earThreshold}
+                smoothedYaw={engineState.relativeYaw ?? engineState.smoothedYaw}
+                smoothedPitch={engineState.relativePitch ?? engineState.smoothedPitch}
                 timeline={engineState.timeline}
                 totalActiveTime={engineState.totalActiveTime}
+                perclos={engineState.perclos}
+                microsleepDetected={engineState.isMicrosleep}
+                yawnCount10m={engineState.sessionYawnCount}
+                isYawning={engineState.isYawning}
+                mar={engineState.mar}
+                gaze={{
+                  horizontal: engineState.gazeH,
+                  vertical: engineState.gazeV,
+                  isLookingAtScreen: engineState.isGazeOnScreen,
+                  isDistracted: engineState.isGazeDistracted,
+                }}
+                isReadingMode={engineState.isReadingMode}
               />
             </motion.div>
           </div>
@@ -316,9 +551,9 @@ export default function App() {
       {/* Cyber Footer */}
       <footer className="relative z-20 border-t border-cyan-500/10 py-4 px-6 text-center text-xs font-mono text-slate-400 bg-navy-950/40 backdrop-blur-md">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>FocusMate AI • Module 1 Production Build</span>
+          <span>FocusMate AI • Module 2 Production Build</span>
           <span className="text-cyan-400/80">
-            Privacy Guaranteed: Zero raw video or frames uploaded to backend
+            Privacy Guaranteed: Zero video or biometric data transmitted to servers
           </span>
           <span>Port 5173 (Vite) ↔ Port 8000 (Django)</span>
         </div>

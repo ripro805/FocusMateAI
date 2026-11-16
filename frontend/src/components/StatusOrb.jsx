@@ -1,20 +1,46 @@
 /**
- * FocusMate AI - StatusOrb Component
+ * FocusMate AI - StatusOrb Component (Module 2 Updated)
  * Large futuristic animated core representing the student's cognitive attention state.
  * 
  * - Green Pulsing: Focused & Attentive
  * - Amber Flickering: Distracted (Head turned or looking away)
  * - Red Rapid Pulse: Drowsiness Alert (Eyes closed)
  * - Grey Breathing: Standby / Idle
+ * 
+ * Module 2 Enhancements:
+ * - Subtitle displaying primary reason string (Bilingual / English)
+ * - Outer concentric fatigue level halo ring (Fatigue Level 0 to 3)
  */
 
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ATTENTION_STATES, STATE_CONFIG } from '../lib/constants';
 
-export function StatusOrb({ state = ATTENTION_STATES.IDLE, isActive = false }) {
+// Friendly labels for primary reasons
+const REASON_LABELS = {
+  eyes_closed: 'Eyes Closed (চোখ বন্ধ)',
+  microsleep: 'Microsleep Detected (>1s) (মাইক্রোস্লিপ)',
+  nodding_off: 'Nodding Off (মাথা ঝুঁকে পড়া)',
+  yawning: 'Frequent Yawning (ঘন ঘন হাই)',
+  perclos_high: 'High Fatigue / PERCLOS (ক্লান্তি ঝুঁকি)',
+  head_turned: 'Head Turned Away (মাথা অন্যদিকে ঘোরানো)',
+  gaze_away: 'Looking Away from Screen (স্ক্রিন থেকে দূরে তাকানো)',
+  no_face: 'Face Not in Frame (ক্যামেরার সামনে মুখ নেই)',
+};
+
+export function StatusOrb({
+  state = ATTENTION_STATES.IDLE,
+  isActive = false,
+  reason = null,
+  reasons = [],
+  fatigueLevel = 0,
+}) {
   const effectiveState = isActive ? state : ATTENTION_STATES.IDLE;
-  const config = STATE_CONFIG[effectiveState];
+  const config = STATE_CONFIG[effectiveState] || STATE_CONFIG[ATTENTION_STATES.IDLE];
+
+  // Resolve primary reason display text
+  const primaryKey = reason || (reasons && reasons.length > 0 ? reasons[0] : null);
+  const reasonText = primaryKey ? (REASON_LABELS[primaryKey] || primaryKey) : null;
 
   // Animation variants per attention state
   const orbVariants = {
@@ -76,6 +102,14 @@ export function StatusOrb({ state = ATTENTION_STATES.IDLE, isActive = false }) {
     [ATTENTION_STATES.DROWSY]: 'from-rose-400 via-red-600 to-rose-950',
   }[effectiveState];
 
+  // Fatigue Halo ring styling
+  const fatigueRingStyles = [
+    'border-cyan-400/20', // Level 0: subtle cyan
+    'border-yellow-400/50 shadow-[0_0_15px_rgba(250,204,21,0.3)]', // Level 1
+    'border-amber-500/70 shadow-[0_0_20px_rgba(245,158,11,0.5)]', // Level 2
+    'border-rose-500 shadow-[0_0_28px_rgba(244,63,94,0.7)] animate-pulse', // Level 3
+  ][Math.min(3, Math.max(0, fatigueLevel))];
+
   return (
     <div className="flex flex-col items-center justify-center p-6 cyber-glass rounded-2xl border border-cyan-500/20 relative overflow-hidden">
       {/* Background radial flare */}
@@ -86,6 +120,15 @@ export function StatusOrb({ state = ATTENTION_STATES.IDLE, isActive = false }) {
 
       {/* Main Orb Container */}
       <div className="relative w-44 h-44 flex items-center justify-center my-3">
+        {/* Module 2: Outer Fatigue Halo Ring */}
+        {isActive && fatigueLevel > 0 && (
+          <motion.div
+            animate={{ scale: [1, 1.05, 1], opacity: [0.6, 1, 0.6] }}
+            transition={{ duration: 2, repeat: Infinity }}
+            className={`absolute -inset-2 rounded-full border-2 border-dashed ${fatigueRingStyles} pointer-events-none`}
+          />
+        )}
+
         {/* Outer Tech Ring with Rotating Dashes */}
         <motion.div
           animate={{ rotate: 360 }}
@@ -139,8 +182,9 @@ export function StatusOrb({ state = ATTENTION_STATES.IDLE, isActive = false }) {
       </div>
 
       {/* State Text Readout */}
-      <div className="text-center mt-2 z-10">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border mb-1.5 font-mono text-xs font-semibold tracking-wider transition-colors duration-300"
+      <div className="text-center mt-2 z-10 flex flex-col items-center">
+        <div
+          className="inline-flex items-center gap-2 px-3 py-1 rounded-full border mb-1.5 font-mono text-xs font-semibold tracking-wider transition-colors duration-300"
           style={{
             borderColor: config.color,
             color: config.color,
@@ -153,9 +197,17 @@ export function StatusOrb({ state = ATTENTION_STATES.IDLE, isActive = false }) {
         <h4 className="font-heading text-lg font-bold text-white tracking-wide transition-colors duration-300">
           {config.label}
         </h4>
-        <p className="text-xs text-slate-400 max-w-xs mt-1 transition-colors duration-300">
-          {config.description}
-        </p>
+
+        {/* Module 2: Subtitle displaying primary reason string */}
+        {isActive && reasonText ? (
+          <p className="text-xs text-amber-300/90 font-medium max-w-xs mt-1 transition-colors duration-300 bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/30">
+            {reasonText}
+          </p>
+        ) : (
+          <p className="text-xs text-slate-400 max-w-xs mt-1 transition-colors duration-300">
+            {config.description}
+          </p>
+        )}
       </div>
     </div>
   );
