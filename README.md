@@ -1,65 +1,58 @@
-# FocusMate AI 🧠⚡ (Module 2)
+# FocusMate AI 🧠⚡ (Module 3)
 
 > **"Your AI study mate that keeps you awake and focused."**
 
-FocusMate AI is a futuristic real-time attention, drowsiness, and fatigue detection web application designed specifically for students. It monitors focus, posture, and alertness during study sessions and provides smart, non-annoying cognitive feedback.
+FocusMate AI is a futuristic real-time attention, drowsiness, and fatigue detection web application designed specifically for students. It monitors focus, posture, and alertness during study sessions and provides smart, non-annoying cognitive feedback while saving study history securely.
 
 ---
 
 ## 🔒 Core Privacy Guarantee
-**Video and facial landmarks NEVER leave your browser.**  
-All facial landmark detection, iris gaze tracking, eye aspect ratio (EAR), and head pose estimation execute **100% client-side** using `@mediapipe/tasks-vision` (WebAssembly & WebGL GPU acceleration). The backend server never receives raw video, frames, or biometric footage.
+**Video, camera frames, and facial landmarks NEVER leave your browser.**  
+All facial landmark detection, iris gaze tracking, eye aspect ratio (EAR), and head pose estimation execute **100% client-side** using `@mediapipe/tasks-vision` (WebAssembly & WebGL GPU acceleration). The backend REST API server receives only high-level aggregated study statistics (seconds spent in each state, blink/yawn counts, and discrete events).
 
 ---
 
-## ✨ What's New in Module 2
+## ✨ What's New in Module 3
 
-1. **Guided Personal Baseline Calibration**:
-   - 3-step futuristic wizard (Neutral Look 10s $\to$ Eyes Closed 4s $\to$ Screen Sweep 12s) with SVG countdown rings.
-   - Computes personal `openEAR`, `closedEAR`, relative posture baselines (`neutralYaw`, `neutralPitch`), and screen gaze bounds.
-   - Automatic quality validation rejects bad calibrations (face loss > 20%, low eye contrast < 0.06, dim lighting).
-   - Profiles persist in `localStorage` under versioned keys.
+1. **Custom User Authentication & Student Profile**:
+   - `accounts.User(AbstractUser)` with unique email as `USERNAME_FIELD` (standard username removed).
+   - Auto-created `Profile` (display name, language `'bn'/'en'`, timezone, daily goal minutes, validated settings JSON).
+   - `CalibrationProfile` storing validated numeric baselines (open/closed EAR, posture offsets).
 
-2. **60-Second Sliding PERCLOS & Fatigue Monitoring**:
-   - Industry-standard percentage of eye closure over a sliding 60-second timestamped window.
-   - 3 distinct levels: Alert (<15%), Tired (15-30%), Drowsy Risk (>30%).
-   - Immediate **Microsleep** detection (>1.0s continuous eye closure).
-   - Tracks blinks per minute (BPM) and average blink duration (rising duration signals fatigue).
+2. **Academic Study Data Models (`studies`)**:
+   - `Subject`: User-scoped study subjects (Physics, Chemistry, Math, etc.) with hex colors and max 30 subjects per user limit.
+   - `StudySession`: UUID primary key, `client_id` for idempotent creates, duration (30s to 12h), exact time breakdown (focused, reading, distracted, drowsy, away), longest streak, blinks, yawns, microsleeps, PERCLOS, alerts, and 10-second bucket character timeline (`FRDZA`).
+   - `SessionEvent`: Discrete event log capped at 500 events per session (`yawn`, `microsleep`, `alert_l1/l2/l3`, `mode_reading_on/off`, `break_suggested`, `tab_hidden/visible`).
 
-3. **Mouth Aspect Ratio (MAR) & Yawn Detection**:
-   - Measures inner lip distance relative to mouth corners (landmarks 13, 14 vs 78, 308).
-   - 1.5-second duration filter separates real physiological yawns from talking, laughing, or smiling.
-   - 10-minute sliding window escalates fatigue when 3 or more yawns occur.
+3. **Strict Server-Side Validation Authority**:
+   - Server validates `ended_at > started_at` and duration sanity.
+   - State duration sum must balance within 5% or 10s of total duration.
+   - Server recomputes `focus_score = round((focused + reading) / duration * 100, 1)`, ignoring client manipulation.
+   - Timeline format strictly validated against $\text{ceil}(\text{duration} / 10) \pm 2$ buckets containing only `{'F', 'R', 'D', 'Z', 'A'}`.
 
-4. **Iris-Based Gaze Radar**:
-   - MediaPipe iris landmarks (468, 473) mapped to inner/outer eye corners and eyelids.
-   - Real-time crosshair radar displaying normalized horizontal and vertical gaze coordinates.
-   - Off-screen look-away detection with 3-second distraction filter.
+4. **Security & SimpleJWT Cookie Architecture**:
+   - Short-lived Access Token (15 min) stored **purely in frontend memory** (immune to XSS storage theft).
+   - Long-lived Refresh Token (14 days) stored in an **`HttpOnly` cookie** restricted to `path=/api/v1/auth/` with `SameSite=Lax`.
+   - Token rotation on every refresh and blacklisting on logout.
+   - DRF Throttling: Anon 30/min, User 120/min, Auth Scope 10/min.
+   - Uniform exception format: `{"error": {"code": "...", "message": "...", "fields": {...}}}`.
+   - Strict cross-user data isolation (User A receives `404 Not Found` for User B's resources, never 403).
 
-5. **Reading / Writing Desk Mode**:
-   - Automatically detects downward head tilt (Pitch $15^\circ - 45^\circ$) when writing in notebooks or reading.
-   - Applies linear pitch compensation to EAR so downward perspective does not trigger false drowsiness.
-   - Fast downward pitch drop velocity ($\ge 35^\circ/\text{s}$) with eye closure triggers instant **Nodding-Off** Drowsy alert.
+5. **Zero-Dependency Offline-First Pipeline (IndexedDB)**:
+   - Minimal promise-based wrapper (`lib/idb.js`) with 3 object stores: `queue`, `drafts`, `guestSessions`.
+   - Pure JS `SessionRecorder` tracking elapsed state deltas, 10s timeline characters, and discrete events.
+   - Crash Recovery: Active session draft autosaved every 30s to IndexedDB; prompts student to recover if browser closes unexpectedly.
+   - Background Sync Worker with exponential backoff (2s, 8s, 30s, 120s), online event listeners, and visibility change triggers.
+   - Bulk Sync (`POST /api/v1/sessions/bulk/`) returning `HTTP 207 Multi-Status`.
+   - Seamless Guest Mode: Use without login; prompt to import local sessions into cloud account upon registration.
 
-6. **Smart Multi-Level Alert System**:
-   - **Level 1**: Subtle edge glow & floating cyber toast (silent).
-   - **Level 2**: Noticeable border glow, synthesized warning tone, and device vibration.
-   - **Level 3**: Full-screen pulsing takeover, procedural alarm pulse, Bengali speech synthesis ("অনুগ্রহ করে চোখ খুলুন এবং ফোকাস করুন"), and break suggestion.
-   - 20-second cooldown prevents spamming.
-   - 5-second initial silence warmup on session start.
-   - Positive ascending chime (C5 $\to$ E5 $\to$ G5) on recovery to focused state.
-   - **Gentle Mode**: Caps alerts to Level 1 visual only (ideal for late-night study).
-   - Zero audio files: procedural Web Audio API synthesis + Web Speech API (`bn-BD` / `bn-IN`).
-
-7. **System Settings Drawer**:
-   - Slide-in glass configuration panel for Sensitivity presets (Low, Medium, High), Gentle Mode, sound toggles, volume sliders, voice alerts, vibration, and language.
-
-8. **Live Telemetry Debug Panel [D]**:
-   - Press **`D`** on keyboard to toggle live math inspector (raw vs compensated EAR, MAR, relative pitch, gaze ratios, FPS).
-   - One-click "Copy Snapshot JSON" button.
-
-9. **Unit Testing Suite (Vitest)**:
-   - 51 pure unit tests covering calibration, PERCLOS, yawns, gaze, metrics, alert state machines, and the attention engine.
+6. **Interactive UI/UX Enhancements**:
+   - `AuthModal`: Bilingual sign-in/register modal with cyber glow aesthetics.
+   - `AccountMenu`: User avatar dropdown with profile edit, history, password change, data export, and account deletion.
+   - `SubjectPicker`: Choose or create study subject right next to the Start Session button.
+   - `SessionSummary`: Modal report displayed immediately upon ending a session with focus score, timeline visualizer, and notes editor.
+   - `SyncBadge`: Live status pill (Cloud Synced / Syncing / Offline / Guest Mode).
+   - `HistoryList`: Full study log with inline notes editing and one-click CSV / JSON export.
 
 ---
 
@@ -69,8 +62,10 @@ All facial landmark detection, iris gaze tracking, eye aspect ratio (EAR), and h
 FocusMateAI/ (Root Workspace)
 ├── backend/
 │   ├── manage.py
-│   ├── config/            # Django settings, urls, wsgi
-│   ├── core/              # Health check endpoint & app config
+│   ├── config/            # Django settings (JWT, CORS, OpenAPI, Throttling), urls
+│   ├── accounts/          # Custom User, Profile, CalibrationProfile, SimpleJWT auth
+│   ├── studies/           # Subject, StudySession, SessionEvent, Bulk 207 sync, CSV export
+│   ├── core/              # Health check endpoint & custom exception handler
 │   ├── requirements.txt
 │   └── .env.example
 ├── frontend/
@@ -79,67 +74,74 @@ FocusMateAI/ (Root Workspace)
 │   ├── tailwind.config.js
 │   ├── index.html
 │   └── src/
-│       ├── main.jsx
-│       ├── App.jsx
-│       ├── api/client.js
+│       ├── main.jsx       # AuthProvider & SyncProvider wrapper
+│       ├── App.jsx        # Master cockpit with Module 3 integrations
+│       ├── api/
+│       │   ├── client.js   # In-memory access token, 401 refresh rotation, fetch wrapper
+│       │   ├── auth.js     # Auth & profile endpoints
+│       │   ├── subjects.js # Academic subject CRUD
+│       │   └── sessions.js # Study session CRUD & bulk sync
+│       ├── context/
+│       │   ├── AuthContext.jsx # User auth lifecycle & guest migration
+│       │   └── SyncContext.jsx # Live sync state & session saving
 │       ├── hooks/
 │       │   ├── useCamera.js
 │       │   ├── useFaceLandmarker.js
 │       │   ├── useAttentionEngine.js
-│       │   ├── useCalibration.js      # (Module 2)
-│       │   └── useAlerts.js           # (Module 2)
+│       │   ├── useCalibration.js
+│       │   ├── useAlerts.js
+│       │   ├── useOnlineStatus.js
+│       │   └── useSessionRecorder.js # Crash draft auto-save & timeline generator
 │       ├── lib/
-│       │   ├── metrics.js             # Updated with MAR & compensated EAR
-│       │   ├── attentionEngine.js     # Updated master engine
-│       │   ├── calibration.js         # (Module 2) Personal baselines & validation
-│       │   ├── perclos.js             # (Module 2) 60s sliding window & microsleep
-│       │   ├── yawn.js                # (Module 2) MAR & 1.5s filter
-│       │   ├── gaze.js                # (Module 2) Iris gaze tracking
-│       │   ├── alertManager.js        # (Module 2) 3-tier escalation & audio
-│       │   ├── sensitivity.js         # (Module 2) Presets & settings
-│       │   ├── storage.js             # (Module 2) Safe localStorage wrapper
-│       │   ├── constants.js
-│       │   └── __tests__/             # (Module 2) Vitest unit tests (51 tests)
-│       │       ├── calibration.test.js
-│       │       ├── perclos.test.js
-│       │       ├── yawn.test.js
-│       │       ├── gaze.test.js
-│       │       ├── metrics.test.js
-│       │       ├── alertManager.test.js
-│       │       └── attentionEngine.test.js
-│       ├── components/
-│       │   ├── BackgroundFX.jsx
-│       │   ├── CameraHUD.jsx           # Updated with Reading chip & Gaze
-│       │   ├── StatusOrb.jsx           # Updated with Fatigue ring & Bengali subtitle
-│       │   ├── MetricCard.jsx          # Updated with PERCLOS & Yawns
-│       │   ├── ControlBar.jsx          # Updated with Reading mode & Settings gear
-│       │   ├── PermissionGate.jsx
-│       │   ├── CalibrationWizard.jsx   # (Module 2) Full-screen guided modal
-│       │   ├── AlertOverlay.jsx        # (Module 2) Multi-level animated alerts
-│       │   ├── FatigueMeter.jsx        # (Module 2) Neon PERCLOS gauge
-│       │   ├── GazeIndicator.jsx       # (Module 2) Crosshair radar
-│       │   ├── SettingsPanel.jsx       # (Module 2) Cyber drawer
-│       │   └── DebugPanel.jsx          # (Module 2) Telemetry inspector [D]
-│       └── styles/index.css
+│       │   ├── idb.js              # Native promise IndexedDB store
+│       │   ├── sessionRecorder.js  # Pure session telemetry tracker
+│       │   ├── payloadBuilder.js   # Payload constructor & strict balance validator
+│       │   ├── syncQueue.js        # Offline worker with exponential backoff
+│       │   ├── metrics.js
+│       │   ├── attentionEngine.js
+│       │   ├── calibration.js
+│       │   ├── perclos.js
+│       │   ├── yawn.js
+│       │   ├── gaze.js
+│       │   ├── alertManager.js
+│       │   ├── sensitivity.js
+│       │   └── constants.js
+│       └── components/
+│           ├── AuthModal.jsx            # (Module 3)
+│           ├── AccountMenu.jsx          # (Module 3)
+│           ├── SubjectPicker.jsx        # (Module 3)
+│           ├── SyncBadge.jsx            # (Module 3)
+│           ├── SessionSummary.jsx       # (Module 3)
+│           ├── HistoryList.jsx          # (Module 3)
+│           ├── DraftRecoveryPrompt.jsx  # (Module 3)
+│           ├── ControlBar.jsx
+│           ├── CameraHUD.jsx
+│           ├── StatusOrb.jsx
+│           ├── MetricCard.jsx
+│           └── SettingsPanel.jsx
 ├── docs/
-│   ├── MODULE_1_BANGLA.md             # Module 1 Bengali technical guide
-│   └── MODULE_2_BANGLA.md             # Module 2 Bengali comprehensive documentation
+│   ├── MODULE_1_BANGLA.md
+│   ├── MODULE_2_BANGLA.md
+│   └── MODULE_3_BANGLA.md     # Comprehensive Bengali technical guide
 └── README.md
 ```
 
 ---
 
-## 🚀 Running the Project
+## 🚀 Quick Start Guide
 
-### 1. Backend Server (Django @ port 8000)
+### 1. Backend Setup (Django + DRF)
 
-```powershell
-# Navigate into backend directory
+```bash
+# Navigate to backend directory
 cd backend
 
-# Create and activate virtual environment
+# Create virtual environment (optional but recommended)
 python -m venv venv
+# Windows:
 .\venv\Scripts\activate
+# Linux/macOS:
+source venv/bin/activate
 
 # Install dependencies
 pip install -r requirements.txt
@@ -147,68 +149,68 @@ pip install -r requirements.txt
 # Run database migrations
 python manage.py migrate
 
-# Start backend server
-python manage.py runserver
+# Seed 30+ realistic demo study sessions
+python manage.py seed_demo
+# Seed account created: demo@focusmate.local / DemoPass123!
+
+# Start Django development server (runs on port 8000)
+python manage.py runserver 0.0.0.0:8000
 ```
 
-Verify backend health check:
+Verify backend health:
 ```bash
 curl http://localhost:8000/api/health/
-# Returns: {"status": "ok", "service": "FocusMate AI", "module": 1}
+# Output: {"status":"ok","service":"FocusMate AI","module":1}
 ```
+
+Interactive OpenAPI Swagger UI:
+- Open `http://localhost:8000/api/v1/docs/` in your browser.
 
 ---
 
-### 2. Frontend Application (Vite @ port 5173)
+### 2. Frontend Setup (React + Vite)
 
-```powershell
-# Navigate into frontend directory
+```bash
+# Navigate to frontend directory
 cd frontend
 
 # Install dependencies
 npm install
 
-# Run Vitest unit tests (51 tests)
-npm run test
-
-# Run Vite development server
+# Start Vite development server (runs on port 5173)
 npm run dev
 ```
 
-Open `http://localhost:5173` in your browser.
+Open `http://localhost:5173` in Google Chrome or Microsoft Edge.
 
 ---
 
-### 3. Verification & Testing
+## 🧪 Running Tests
 
-#### Running Unit Tests
+### Backend Test Suite (Django):
+```bash
+python backend/manage.py test accounts studies core
+# 19 tests, 100% passing
+```
+
+### Frontend Test Suite (Vitest):
 ```bash
 cd frontend
 npm run test
-```
-All 7 test suites pass with 100% code coverage across pure logic modules:
-```
- ✓ src/lib/__tests__/yawn.test.js (5 tests)
- ✓ src/lib/__tests__/metrics.test.js (10 tests)
- ✓ src/lib/__tests__/gaze.test.js (5 tests)
- ✓ src/lib/__tests__/alertManager.test.js (5 tests)
- ✓ src/lib/__tests__/perclos.test.js (7 tests)
- ✓ src/lib/__tests__/calibration.test.js (13 tests)
- ✓ src/lib/__tests__/attentionEngine.test.js (6 tests)
- Test Files  7 passed (7)
-      Tests  51 passed (51)
+# 11 test suites, 69 unit tests, 100% passing
 ```
 
-#### Running Production Build
+### Production Bundle Build:
 ```bash
 cd frontend
 npm run build
+# Production build output generated in frontend/dist/
 ```
-Creates production bundle in `dist/` with 0 build errors.
 
 ---
 
-## 📖 Bengali Documentation
-For complete technical details, formulas, state machines, and configuration options in Bengali, read:
-- [MODULE_2_BANGLA.md](docs/MODULE_2_BANGLA.md)
-- [MODULE_1_BANGLA.md](docs/MODULE_1_BANGLA.md)
+## 📚 Technical Documentation in Bengali
+Detailed architecture, database models, security decisions, and offline sync mechanics are documented in:
+- [docs/MODULE_1_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/MODULE_1_BANGLA.md)
+- [docs/MODULE_2_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/MODULE_2_BANGLA.md)
+- [docs/MODULE_3_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/MODULE_3_BANGLA.md)

@@ -1,20 +1,24 @@
 /**
- * FocusMate AI - Module 2 Master Application
+ * FocusMate AI - Module 3 Master Application
  * Real-time attention, drowsiness & fatigue detection web app for students.
- * 
- * Module 2 Enhancements:
- * - Personal Baseline Calibration Wizard (open/closed EAR, posture offsets, screen bounds)
- * - 60s Sliding PERCLOS Fatigue Meter, Microsleep, Blink Duration & Rate
- * - MAR & 1.5s Yawn Detection (10-minute fatigue count)
- * - Iris-based Gaze Radar (on-screen vs distracted)
- * - Reading / Writing Desk Mode (Linear Pitch-Compensated EAR & Nodding-Off Drop Trigger)
- * - Smart Multi-Level Alert System (L1 toast/glow, L2 tone/vibe, L3 voice/screen takeover)
- * - Cyberpunk Settings Drawer & Live Telemetry Debug Panel [D]
- * - 100% On-Device WebAssembly Vision & Web Audio Sound Synthesis
+ *
+ * Module 3 Enhancements:
+ * - Student Account & Custom User Authentication (SimpleJWT HttpOnly cookie)
+ * - Offline-first Session Recording Pipeline with Crash Recovery (IndexedDB)
+ * - Automatic Exponential Backoff Cloud Synchronization
+ * - Academic Subject Selector & Study Session Analytics Breakdown
+ * - Session Summary Modal & Interactive Timeline Bucket Visualizer
+ * - Historical Study Log with CSV/JSON Export
+ * - Privacy Guarantee: 100% On-Device WebAssembly Vision & Zero Facial Data Sent to Backend
  */
 
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+
+// Contexts & Auth/Sync
+import { useAuth } from './context/AuthContext';
+import { useSync } from './context/SyncContext';
+import { useSessionRecorder } from './hooks/useSessionRecorder';
 
 // Hooks & Lib
 import { useCamera } from './hooks/useCamera';
@@ -37,14 +41,33 @@ import { CalibrationWizard } from './components/CalibrationWizard';
 import { AlertOverlay } from './components/AlertOverlay';
 import { SettingsPanel } from './components/SettingsPanel';
 import { DebugPanel } from './components/DebugPanel';
+import AuthModal from './components/AuthModal';
+import AccountMenu from './components/AccountMenu';
+import SyncBadge from './components/SyncBadge';
+import SessionSummary from './components/SessionSummary';
+import HistoryList from './components/HistoryList';
+import DraftRecoveryPrompt from './components/DraftRecoveryPrompt';
 
 export default function App() {
+  const { isAuthenticated, user } = useAuth();
+  const { saveCompletedSession } = useSync();
+
   // Local Settings & State
   const [settings, setSettings] = useState(() => loadSettings());
   const [privacyMode, setPrivacyMode] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const [fps, setFps] = useState(60);
+
+  // Active Subject
+  const [activeSubject, setActiveSubject] = useState(null);
+
+  // Module 3 Modals
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [authMode, setAuthMode] = useState('login');
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
+  const [summaryData, setSummaryData] = useState(null);
+  const [toastMessage, setToastMessage] = useState('');
 
   // FPS calculation references
   const fpsFrameCountRef = useRef(0);
@@ -121,6 +144,82 @@ export default function App() {
     manualReadingMode: settings.readingMode === 'always',
     onFrameData: feedFrame,
   });
+
+  // 6. Module 3 Session Recording & Crash Recovery Hook
+  const {
+    isRecording,
+    start: startRecording,
+    tick: tickRecording,
+    recordEvent,
+    recordBlink,
+    stop: stopRecording,
+    recoverableDraft,
+    recoverDraft,
+    discardDraft,
+  } = useSessionRecorder();
+
+  // Event tracking references to prevent duplicate triggers
+  const prevBlinkCountRef = useRef(0);
+  const prevYawningRef = useRef(false);
+  const prevMicrosleepRef = useRef(false);
+  const prevReadingModeRef = useRef(false);
+  const prevAlertRef = useRef(null);
+
+  // Live recording updates during camera session
+  useEffect(() => {
+    if (isCameraActive && isRecording) {
+      tickRecording(engineState.state, {
+        perclos: engineState.perclos,
+        ear: engineState.smoothedEAR,
+        mar: engineState.mar,
+      });
+
+      // Track blinks
+      if (engineState.blinkCount > prevBlinkCountRef.current) {
+        const blinksToAdd = engineState.blinkCount - prevBlinkCountRef.current;
+        for (let i = 0; i < blinksToAdd; i++) recordBlink();
+        prevBlinkCountRef.current = engineState.blinkCount;
+      }
+
+      // Track yawns
+      if (engineState.isYawning && !prevYawningRef.current) {
+        recordEvent('yawn', { mar: engineState.mar });
+      }
+      prevYawningRef.current = engineState.isYawning;
+
+      // Track microsleep
+      if (engineState.isMicrosleep && !prevMicrosleepRef.current) {
+        recordEvent('microsleep', { ear: engineState.smoothedEAR });
+      }
+      prevMicrosleepRef.current = engineState.isMicrosleep;
+
+      // Track reading mode transitions
+      if (engineState.isReadingMode !== prevReadingModeRef.current) {
+        recordEvent(engineState.isReadingMode ? 'mode_reading_on' : 'mode_reading_off');
+        prevReadingModeRef.current = engineState.isReadingMode;
+      }
+    }
+  }, [isCameraActive, isRecording, engineState, tickRecording, recordBlink, recordEvent]);
+
+  // Track discrete alert events
+  useEffect(() => {
+    if (isRecording && activeAlert && activeAlert !== prevAlertRef.current) {
+      const type = `alert_l${activeAlert.level || 1}`;
+      recordEvent(type, { reason: activeAlert.reason });
+      prevAlertRef.current = activeAlert;
+    }
+  }, [isRecording, activeAlert, recordEvent]);
+
+  // Tab visibility change events
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (isRecording) {
+        recordEvent(document.hidden ? 'tab_hidden' : 'tab_visible');
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [isRecording, recordEvent]);
 
   // Sync engine state to alert manager
   useEffect(() => {
@@ -204,14 +303,48 @@ export default function App() {
     const success = await startCamera();
     if (success) {
       resetSession();
+      prevBlinkCountRef.current = 0;
+      prevYawningRef.current = false;
+      prevMicrosleepRef.current = false;
       startAlertSession();
+      startRecording(activeSubject);
     }
   };
 
-  // Handle Stop Session
-  const handleStopSession = () => {
+  // Handle Stop Session & Record
+  const handleStopSession = async () => {
     stopCamera();
     stopAlertSession();
+
+    const result = await stopRecording();
+    if (result && result.isEligible) {
+      const { payload, isGuest } = await saveCompletedSession(result.data, {
+        subjectId: activeSubject?.id,
+        sensitivity: settings.sensitivity,
+        gentleMode: settings.gentleMode,
+        calibrated: Boolean(profile?.isCalibrated),
+        notes: '',
+      });
+      setSummaryData({ ...payload, subject: activeSubject, isGuest });
+    } else {
+      setToastMessage('সেশনটি ৩০ সেকেন্ডের কম হওয়ায় সেভ করা হয়নি।');
+      setTimeout(() => setToastMessage(''), 3500);
+    }
+  };
+
+  // Handle Draft Recovery
+  const handleRecoverDraft = async () => {
+    const recovered = await recoverDraft();
+    if (recovered && recovered.data) {
+      const { payload, isGuest } = await saveCompletedSession(recovered.data, {
+        subjectId: recovered.subject?.id,
+        sensitivity: settings.sensitivity,
+        gentleMode: settings.gentleMode,
+        calibrated: Boolean(profile?.isCalibrated),
+        notes: 'Recovered from unexpected browser close',
+      });
+      setSummaryData({ ...payload, subject: recovered.subject, isGuest });
+    }
   };
 
   // Open Calibration (ensure camera is live)
@@ -268,6 +401,21 @@ export default function App() {
         onDismiss={dismissAlert}
       />
 
+      {/* Toast Notification */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="fixed top-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-amber-500/40 text-amber-300 text-xs font-semibold shadow-2xl backdrop-blur-md flex items-center gap-2"
+          >
+            <span>ℹ️</span>
+            <span>{toastMessage}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Camera Permission / Device Error Modal */}
       <PermissionGate
         error={cameraError}
@@ -322,6 +470,30 @@ export default function App() {
         fps={fps}
       />
 
+      {/* Module 3 Auth Modal */}
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        defaultMode={authMode}
+      />
+
+      {/* Module 3 History Modal */}
+      <HistoryList
+        isOpen={isHistoryOpen}
+        onClose={() => setIsHistoryOpen(false)}
+      />
+
+      {/* Module 3 Session Summary Modal */}
+      {summaryData && (
+        <SessionSummary
+          sessionData={summaryData}
+          onClose={() => setSummaryData(null)}
+          onSaveNotes={(notes) => {
+            setSummaryData((prev) => ({ ...prev, notes }));
+          }}
+        />
+      )}
+
       {/* Top Sci-Fi Header */}
       <header className="relative z-20 border-b border-cyan-500/15 bg-navy-950/60 backdrop-blur-xl sticky top-0 px-4 lg:px-8 py-3">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
@@ -340,7 +512,7 @@ export default function App() {
                   FocusMate AI
                 </h1>
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                  MODULE 2
+                  MODULE 3
                 </span>
                 {profile?.isCalibrated && (
                   <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
@@ -354,8 +526,25 @@ export default function App() {
             </div>
           </div>
 
-          {/* Right Badges & Action Shortcuts */}
-          <div className="flex items-center gap-2.5">
+          {/* Right Badges & Controls */}
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {/* Sync Badge */}
+            <SyncBadge
+              onOpenAuth={() => {
+                setAuthMode('login');
+                setIsAuthOpen(true);
+              }}
+            />
+
+            {/* Account Menu */}
+            <AccountMenu
+              onOpenAuth={(mode) => {
+                setAuthMode(mode || 'login');
+                setIsAuthOpen(true);
+              }}
+              onOpenHistory={() => setIsHistoryOpen(true)}
+            />
+
             {/* Debug Panel Toggle Pill */}
             <button
               onClick={() => setIsDebugOpen((prev) => !prev)}
@@ -412,18 +601,27 @@ export default function App() {
 
       {/* Main Study Cockpit */}
       <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 flex flex-col gap-6">
+        {/* Draft Recovery Prompt */}
+        <DraftRecoveryPrompt
+          draftData={recoverableDraft}
+          onRecover={handleRecoverDraft}
+          onDiscard={discardDraft}
+        />
+
         <motion.div
           variants={containerVariants}
           initial="hidden"
           animate="visible"
           className="flex flex-col gap-6"
         >
-          {/* Top Control Bar */}
+          {/* Top Control Bar with Subject Picker */}
           <motion.div variants={itemVariants}>
             <ControlBar
               isActive={isCameraActive}
               onStart={handleStartSession}
               onStop={handleStopSession}
+              activeSubject={activeSubject}
+              onSelectSubject={setActiveSubject}
               privacyMode={privacyMode}
               onTogglePrivacy={() => setPrivacyMode((prev) => !prev)}
               readingMode={settings.readingMode}
@@ -551,7 +749,7 @@ export default function App() {
       {/* Cyber Footer */}
       <footer className="relative z-20 border-t border-cyan-500/10 py-4 px-6 text-center text-xs font-mono text-slate-400 bg-navy-950/40 backdrop-blur-md">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>FocusMate AI • Module 2 Production Build</span>
+          <span>FocusMate AI • Module 3 Production Build</span>
           <span className="text-cyan-400/80">
             Privacy Guaranteed: Zero video or biometric data transmitted to servers
           </span>

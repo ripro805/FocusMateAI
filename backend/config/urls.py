@@ -1,10 +1,23 @@
 """
 FocusMate AI URL Configuration
+Module 3: Authentication, Session Sync & Privacy Engine
 """
 from django.contrib import admin
 from django.urls import path, include
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 urlpatterns = [
+    # Admin
     path('admin/', admin.site.urls),
+
+    # Legacy & Health check endpoint
     path('api/', include('core.urls')),
+
+    # Module 3 REST API (v1)
+    path('api/v1/', include('accounts.urls')),
+    path('api/v1/', include('studies.urls')),
+
+    # OpenAPI 3 Schema & Swagger UI
+    path('api/v1/schema/', SpectacularAPIView.as_view(), name='schema'),
+    path('api/v1/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
 ]

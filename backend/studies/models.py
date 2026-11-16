@@ -1,0 +1,156 @@
+import uuid
+from django.db import models
+from django.conf import settings
+from django.core.exceptions import ValidationError
+
+EVENT_TYPE_CHOICES = [
+    ('yawn', 'Yawn Detected'),
+    ('microsleep', 'Microsleep Event'),
+    ('nod_off', 'Nodding Off Drop'),
+    ('alert_l1', 'Alert Level 1 Triggered'),
+    ('alert_l2', 'Alert Level 2 Triggered'),
+    ('alert_l3', 'Alert Level 3 Triggered'),
+    ('mode_reading_on', 'Reading Mode Activated'),
+    ('mode_reading_off', 'Reading Mode Deactivated'),
+    ('break_suggested', 'Break Suggested'),
+    ('tab_hidden', 'Browser Tab Hidden'),
+    ('tab_visible', 'Browser Tab Visible'),
+]
+
+SENSITIVITY_CHOICES = [
+    ('low', 'Low Sensitivity'),
+    ('medium', 'Medium Sensitivity'),
+    ('high', 'High Sensitivity'),
+]
+
+DEVICE_TYPE_CHOICES = [
+    ('desktop', 'Desktop / Laptop'),
+    ('mobile', 'Mobile Phone'),
+    ('tablet', 'Tablet / iPad'),
+]
+
+
+class Subject(models.Model):
+    """
+    Study subject or course tag (e.g. Physics, Chemistry, Math).
+    Users can have up to 30 active/archived subjects.
+    """
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='subjects'
+    )
+    name = models.CharField(max_length=40)
+    color = models.CharField(max_length=20, default='#34d399')
+    archived = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'name')
+        ordering = ['name']
+
+    def __str__(self):
+        return f"{self.name} ({self.user.email})"
+
+
+class StudySession(models.Model):
+    """
+    Complete telemetry record of a study session.
+    Only aggregated statistical metrics and event offsets are stored.
+    Never stores images, video, audio, or face mesh coordinates.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    client_id = models.UUIDField(
+        help_text="Client-generated UUID for idempotent synchronization"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='sessions'
+    )
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sessions'
+    )
+
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField()
+    duration_seconds = models.PositiveIntegerField()
+
+    # Time split across attention states
+    focused_seconds = models.PositiveIntegerField(default=0)
+    distracted_seconds = models.PositiveIntegerField(default=0)
+    drowsy_seconds = models.PositiveIntegerField(default=0)
+    reading_seconds = models.PositiveIntegerField(default=0)
+    away_seconds = models.PositiveIntegerField(default=0)
+
+    # Computed server-side: (focused_seconds + reading_seconds) / duration_seconds * 100
+    focus_score = models.FloatField(default=0.0)
+    longest_focus_streak_seconds = models.PositiveIntegerField(default=0)
+
+    # Physical fatigue & alertness counters
+    blink_count = models.PositiveIntegerField(default=0)
+    yawn_count = models.PositiveIntegerField(default=0)
+    microsleep_count = models.PositiveIntegerField(default=0)
+    avg_perclos = models.FloatField(default=0.0)
+    max_perclos = models.FloatField(default=0.0)
+
+    # Alert counters
+    alerts_level1 = models.PositiveIntegerField(default=0)
+    alerts_level2 = models.PositiveIntegerField(default=0)
+    alerts_level3 = models.PositiveIntegerField(default=0)
+
+    # Engine settings active during this session
+    sensitivity = models.CharField(max_length=10, choices=SENSITIVITY_CHOICES, default='medium')
+    gentle_mode = models.BooleanField(default=False)
+    calibrated = models.BooleanField(default=False)
+    device_type = models.CharField(max_length=20, choices=DEVICE_TYPE_CHOICES, default='desktop')
+    app_version = models.CharField(max_length=20, default='3.0.0')
+
+    # Rolling 10-second bucket timeline: 'F'=focused, 'R'=reading, 'D'=distracted, 'Z'=drowsy, 'A'=away
+    timeline = models.TextField(blank=True, default='')
+    notes = models.CharField(max_length=500, blank=True, default='')
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'client_id')
+        indexes = [
+            models.Index(fields=['user', 'started_at']),
+            models.Index(fields=['user', 'subject']),
+        ]
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f"Session {self.id} ({self.user.email}) - {self.focus_score}% Focus ({self.duration_seconds}s)"
+
+
+class SessionEvent(models.Model):
+    """
+    Discrete occurrences during a study session (yawn, microsleep, alert, reading mode toggle).
+    Capped at 500 events per session.
+    """
+    session = models.ForeignKey(
+        StudySession,
+        on_delete=models.CASCADE,
+        related_name='events'
+    )
+    type = models.CharField(max_length=30, choices=EVENT_TYPE_CHOICES)
+    offset_seconds = models.PositiveIntegerField(
+        help_text="Seconds elapsed from session start when event occurred"
+    )
+    payload = models.JSONField(
+        null=True,
+        blank=True,
+        default=dict,
+        help_text="Optional lightweight metadata (max 1 KB)"
+    )
+
+    class Meta:
+        ordering = ['offset_seconds']
+
+    def __str__(self):
+        return f"{self.type} at +{self.offset_seconds}s"

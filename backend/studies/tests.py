@@ -1,0 +1,249 @@
+import uuid
+from datetime import timedelta
+from django.utils import timezone
+from django.test import TestCase
+from django.contrib.auth import get_user_model
+from rest_framework.test import APIClient
+from rest_framework import status
+from studies.models import Subject, StudySession, SessionEvent
+
+User = get_user_model()
+
+
+class StudySessionAndSubjectTests(TestCase):
+    def setUp(self):
+        self.user_a = User.objects.create_user(email='user_a@focusmate.ai', password='PassUserA123!')
+        self.user_b = User.objects.create_user(email='user_b@focusmate.ai', password='PassUserB123!')
+
+        self.client_a = APIClient()
+        self.client_b = APIClient()
+
+        # Generate tokens
+        from rest_framework_simplejwt.tokens import RefreshToken
+        token_a = str(RefreshToken.for_user(self.user_a).access_token)
+        token_b = str(RefreshToken.for_user(self.user_b).access_token)
+
+        self.client_a.credentials(HTTP_AUTHORIZATION=f'Bearer {token_a}')
+        self.client_b.credentials(HTTP_AUTHORIZATION=f'Bearer {token_b}')
+
+        self.subject_a = Subject.objects.create(user=self.user_a, name='Physics', color='#38bdf8')
+
+        self.subjects_url = '/api/v1/subjects/'
+        self.sessions_url = '/api/v1/sessions/'
+        self.bulk_sessions_url = '/api/v1/sessions/bulk/'
+
+    def test_subject_crud_and_user_isolation(self):
+        # User A creates a subject
+        resp = self.client_a.post(self.subjects_url, {'name': 'Chemistry', 'color': '#34d399'}, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        chem_id = resp.data['id']
+
+        # User B cannot see User A's subjects
+        list_b = self.client_b.get(self.subjects_url)
+        self.assertEqual(len(list_b.data), 0)
+
+        # User B cannot retrieve, patch or delete User A's subject (returns 404)
+        detail_b = self.client_b.get(f'/api/v1/subjects/{chem_id}/')
+        self.assertEqual(detail_b.status_code, status.HTTP_404_NOT_FOUND)
+
+        patch_b = self.client_b.patch(f'/api/v1/subjects/{chem_id}/', {'name': 'Hacked'}, format='json')
+        self.assertEqual(patch_b.status_code, status.HTTP_404_NOT_FOUND)
+
+        del_b = self.client_b.delete(f'/api/v1/subjects/{chem_id}/')
+        self.assertEqual(del_b.status_code, status.HTTP_404_NOT_FOUND)
+
+        # User A can patch and delete
+        del_a = self.client_a.delete(f'/api/v1/subjects/{chem_id}/')
+        self.assertEqual(del_a.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_subject_max_30_limit(self):
+        for i in range(29): # already has 1 ('Physics')
+            Subject.objects.create(user=self.user_a, name=f'Subj {i}')
+
+        # 31st subject should be rejected
+        resp = self.client_a.post(self.subjects_url, {'name': 'Overflow Subject'}, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('30 subjects', str(resp.data))
+
+    def test_session_create_valid_and_server_focus_score(self):
+        now = timezone.now()
+        start = now - timedelta(minutes=10)
+        end = now
+        duration = 600 # 10 min
+
+        client_id = str(uuid.uuid4())
+        payload = {
+            'client_id': client_id,
+            'subject': self.subject_a.id,
+            'started_at': start.isoformat(),
+            'ended_at': end.isoformat(),
+            'duration_seconds': duration,
+            'focused_seconds': 400,
+            'reading_seconds': 100,
+            'distracted_seconds': 60,
+            'drowsy_seconds': 30,
+            'away_seconds': 10,
+            'focus_score': 99.9, # Client sent bogus 99.9% score
+            'timeline': 'F' * 50 + 'R' * 10, # 60 buckets (600 / 10 = 60)
+            'notes': 'Good session on Mechanics',
+            'events': [
+                {'type': 'mode_reading_on', 'offset_seconds': 120, 'payload': {'pitch': 22.0}},
+                {'type': 'alert_l1', 'offset_seconds': 350, 'payload': {'reason': 'gaze_away'}}
+            ]
+        }
+
+        resp = self.client_a.post(self.sessions_url, payload, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+
+        # Server-side recomputed focus_score: (400 + 100) / 600 * 100 = 83.3%
+        self.assertEqual(resp.data['focus_score'], 83.3)
+        self.assertEqual(len(resp.data['events']), 2)
+
+    def test_session_idempotent_creation_by_client_id(self):
+        now = timezone.now()
+        client_id = str(uuid.uuid4())
+        payload = {
+            'client_id': client_id,
+            'started_at': (now - timedelta(minutes=5)).isoformat(),
+            'ended_at': now.isoformat(),
+            'duration_seconds': 300,
+            'focused_seconds': 300,
+            'timeline': 'F' * 30,
+        }
+
+        # 1st creation -> 201 Created
+        resp1 = self.client_a.post(self.sessions_url, payload, format='json')
+        self.assertEqual(resp1.status_code, status.HTTP_201_CREATED)
+        session_id = resp1.data['id']
+
+        # 2nd creation with exact same client_id -> 200 OK (idempotent, returns existing)
+        resp2 = self.client_a.post(self.sessions_url, payload, format='json')
+        self.assertEqual(resp2.status_code, status.HTTP_200_OK)
+        self.assertEqual(resp2.data['id'], session_id)
+
+        # Ensure database count is still exactly 1
+        self.assertEqual(StudySession.objects.filter(user=self.user_a, client_id=client_id).count(), 1)
+
+    def test_session_validation_rejections(self):
+        now = timezone.now()
+
+        # 1. Under 30 seconds rejected
+        short_payload = {
+            'client_id': str(uuid.uuid4()),
+            'started_at': (now - timedelta(seconds=20)).isoformat(),
+            'ended_at': now.isoformat(),
+            'duration_seconds': 20,
+            'focused_seconds': 20,
+            'timeline': 'FF',
+        }
+        res_short = self.client_a.post(self.sessions_url, short_payload, format='json')
+        self.assertEqual(res_short.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 2. State time sum mismatch > 5% rejected
+        mismatch_payload = {
+            'client_id': str(uuid.uuid4()),
+            'started_at': (now - timedelta(minutes=5)).isoformat(),
+            'ended_at': now.isoformat(),
+            'duration_seconds': 300,
+            'focused_seconds': 100, # sum = 100 != 300 (diff 200 > 15 tolerance)
+            'timeline': 'F' * 30,
+        }
+        res_mismatch = self.client_a.post(self.sessions_url, mismatch_payload, format='json')
+        self.assertEqual(res_mismatch.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 3. Invalid timeline characters rejected
+        invalid_tl_payload = {
+            'client_id': str(uuid.uuid4()),
+            'started_at': (now - timedelta(minutes=5)).isoformat(),
+            'ended_at': now.isoformat(),
+            'duration_seconds': 300,
+            'focused_seconds': 300,
+            'timeline': 'F' * 29 + 'X', # 'X' is invalid
+        }
+        res_tl = self.client_a.post(self.sessions_url, invalid_tl_payload, format='json')
+        self.assertEqual(res_tl.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_bulk_session_sync_207_multi_status(self):
+        now = timezone.now()
+        cid1 = str(uuid.uuid4())
+        cid2 = str(uuid.uuid4())
+
+        bulk_data = [
+            # Item 1: Valid
+            {
+                'client_id': cid1,
+                'started_at': (now - timedelta(minutes=10)).isoformat(),
+                'ended_at': (now - timedelta(minutes=5)).isoformat(),
+                'duration_seconds': 300,
+                'focused_seconds': 300,
+                'timeline': 'F' * 30,
+            },
+            # Item 2: Invalid (duration < 30s)
+            {
+                'client_id': cid2,
+                'started_at': (now - timedelta(seconds=15)).isoformat(),
+                'ended_at': now.isoformat(),
+                'duration_seconds': 15,
+                'focused_seconds': 15,
+            }
+        ]
+
+        resp = self.client_a.post(self.bulk_sessions_url, bulk_data, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_207_MULTI_STATUS)
+        results = resp.data['results']
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]['status'], 'created')
+        self.assertEqual(results[1]['status'], 'error')
+
+        # Retry item 1 -> duplicate status
+        resp2 = self.client_a.post(self.bulk_sessions_url, [bulk_data[0]], format='json')
+        self.assertEqual(resp2.data['results'][0]['status'], 'duplicate')
+
+    def test_cross_user_session_isolation(self):
+        now = timezone.now()
+        session_a = StudySession.objects.create(
+            client_id=uuid.uuid4(),
+            user=self.user_a,
+            started_at=now - timedelta(minutes=5),
+            ended_at=now,
+            duration_seconds=300,
+            focused_seconds=300,
+            focus_score=100.0,
+            timeline='F' * 30,
+        )
+
+        # User B cannot access User A's session -> 404
+        resp_b = self.client_b.get(f'/api/v1/sessions/{session_a.id}/')
+        self.assertEqual(resp_b.status_code, status.HTTP_404_NOT_FOUND)
+
+        del_b = self.client_b.delete(f'/api/v1/sessions/{session_a.id}/')
+        self.assertEqual(del_b.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_csv_export_and_today_summary(self):
+        self.user_a.profile.timezone = 'UTC'
+        self.user_a.profile.save()
+
+        now = timezone.now()
+        StudySession.objects.create(
+            client_id=uuid.uuid4(),
+            user=self.user_a,
+            started_at=now - timedelta(minutes=2),
+            ended_at=now,
+            duration_seconds=120,
+            focused_seconds=120,
+            reading_seconds=0,
+            focus_score=100.0,
+            timeline='F' * 12,
+        )
+
+        # CSV Export
+        csv_resp = self.client_a.get('/api/v1/sessions/export.csv')
+        self.assertEqual(csv_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(csv_resp['Content-Type'], 'text/csv')
+        self.assertIn('duration_seconds', csv_resp.content.decode('utf-8'))
+
+        # Today Summary
+        summary_resp = self.client_a.get('/api/v1/sessions/today/')
+        self.assertEqual(summary_resp.status_code, status.HTTP_200_OK)
+        self.assertEqual(summary_resp.data['session_count'], 1)
+        self.assertEqual(summary_resp.data['total_minutes'], 2)

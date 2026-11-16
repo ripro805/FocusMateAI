@@ -1,7 +1,8 @@
 /**
- * FocusMate AI - ControlBar Component (Module 2 Updated)
+ * FocusMate AI - ControlBar Component (Module 3 Updated)
  * Primary session management control deck:
  * - Start / Stop Study Session button
+ * - Subject Picker (Academic study category)
  * - Privacy Mode Toggle
  * - Reading/Writing Mode quick button
  * - Settings Gear Icon (opens Settings drawer)
@@ -11,12 +12,14 @@
  */
 
 import React from 'react';
-import { motion } from 'framer-motion';
+import SubjectPicker from './SubjectPicker.jsx';
 
 export function ControlBar({
   isActive,
   onStart,
   onStop,
+  activeSubject,
+  onSelectSubject,
   privacyMode,
   onTogglePrivacy,
   readingMode = 'auto',
@@ -30,8 +33,8 @@ export function ControlBar({
 }) {
   return (
     <div className="w-full cyber-glass rounded-2xl p-4 border border-cyan-500/25 flex flex-wrap items-center justify-between gap-4 shadow-xl shadow-cyan-950/30">
-      {/* Left Action: Start / Stop Big Button + Reset */}
-      <div className="flex items-center gap-3">
+      {/* Left Action: Start / Stop Big Button + Subject Picker + Reset */}
+      <div className="flex items-center gap-3 flex-wrap">
         {!isActive ? (
           <button
             onClick={onStart}
@@ -54,6 +57,13 @@ export function ControlBar({
             <span>End Session</span>
           </button>
         )}
+
+        {/* Subject Picker */}
+        <SubjectPicker
+          activeSubject={activeSubject}
+          onSelectSubject={onSelectSubject}
+          disabled={isActive}
+        />
 
         {/* Reset stats button */}
         <button

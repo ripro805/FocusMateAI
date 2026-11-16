@@ -1,0 +1,265 @@
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useAuth } from '../context/AuthContext.jsx';
+
+export default function AuthModal({ isOpen, onClose, defaultMode = 'login', onAuthSuccess }) {
+  const { login, register, guestCount, importGuestData } = useAuth();
+  const [mode, setMode] = useState(defaultMode); // 'login' or 'register'
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [language, setLanguage] = useState('bn');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showImportPrompt, setShowImportPrompt] = useState(false);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg('');
+    setFieldErrors({});
+    setIsSubmitting(true);
+
+    try {
+      if (mode === 'login') {
+        await login({ email, password });
+      } else {
+        await register({
+          email,
+          password,
+          displayName,
+          language,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka',
+        });
+      }
+
+      if (guestCount > 0) {
+        setShowImportPrompt(true);
+      } else {
+        if (onAuthSuccess) onAuthSuccess();
+        onClose();
+      }
+    } catch (err) {
+      if (err.fields && Object.keys(err.fields).length > 0) {
+        setFieldErrors(err.fields);
+        setErrorMsg('Please correct the highlighted errors.');
+      } else {
+        setErrorMsg(err.message || 'Authentication failed. Please try again.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleImportChoice = async (shouldImport) => {
+    if (shouldImport) {
+      await importGuestData();
+    }
+    setShowImportPrompt(false);
+    if (onAuthSuccess) onAuthSuccess();
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+      <motion.div
+        initial={{ opacity: 0, scale: 0.95, y: 15 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 15 }}
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-cyan-500/30 bg-slate-900/95 p-6 shadow-2xl shadow-cyan-950/50 text-slate-100"
+      >
+        {showImportPrompt ? (
+          <div className="text-center py-4 space-y-4">
+            <div className="w-14 h-14 mx-auto rounded-full bg-cyan-500/20 border border-cyan-400 flex items-center justify-center text-cyan-400 text-2xl">
+              📥
+            </div>
+            <h3 className="text-xl font-bold text-cyan-300">
+              {language === 'bn' ? 'গেস্ট সেশন ইম্পোর্ট করবেন?' : 'Import Guest Sessions?'}
+            </h3>
+            <p className="text-sm text-slate-400">
+              {language === 'bn'
+                ? `আপনার ডিভাইসে ${guestCount}টি লোকাল স্টাডি সেশন সেভ করা আছে। এগুলো আপনার নতুন অ্যাকাউন্টে ক্লাউড সিঙ্ক করতে চান?`
+                : `You have ${guestCount} local study session(s) saved on this device. Would you like to sync them to your cloud account?`}
+            </p>
+            <div className="flex gap-3 pt-4">
+              <button
+                type="button"
+                onClick={() => handleImportChoice(false)}
+                className="flex-1 px-4 py-2.5 rounded-xl border border-slate-700 bg-slate-800 text-slate-300 text-sm font-semibold hover:bg-slate-750 transition"
+              >
+                {language === 'bn' ? 'না, দরকার নেই' : 'Skip'}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleImportChoice(true)}
+                className="flex-1 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-sm font-semibold shadow-lg shadow-cyan-500/20 hover:brightness-110 transition"
+              >
+                {language === 'bn' ? 'হ্যাঁ, ইম্পোর্ট করুন' : 'Yes, Import'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* Header */}
+            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">⚡</span>
+                <h2 className="text-lg font-bold text-white tracking-wide">
+                  {mode === 'login'
+                    ? language === 'bn' ? 'লগইন করুন' : 'Sign In'
+                    : language === 'bn' ? 'অ্যাকাউন্ট তৈরি করুন' : 'Create Account'}
+                </h2>
+              </div>
+              <button
+                onClick={onClose}
+                className="text-slate-400 hover:text-white transition p-1 text-lg rounded-lg hover:bg-slate-800"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Mode switch tabs */}
+            <div className="flex mt-4 p-1 rounded-xl bg-slate-950/60 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('login');
+                  setErrorMsg('');
+                  setFieldErrors({});
+                }}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
+                  mode === 'login'
+                    ? 'bg-cyan-500 text-slate-950 shadow-md font-bold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {language === 'bn' ? 'লগইন' : 'Sign In'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode('register');
+                  setErrorMsg('');
+                  setFieldErrors({});
+                }}
+                className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition ${
+                  mode === 'register'
+                    ? 'bg-cyan-500 text-slate-950 shadow-md font-bold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {language === 'bn' ? 'রেজিস্টার' : 'Register'}
+              </button>
+            </div>
+
+            {errorMsg && (
+              <div className="mt-3 p-3 rounded-lg border border-red-500/40 bg-red-950/40 text-red-300 text-xs flex items-center gap-2">
+                <span>⚠️</span>
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="mt-4 space-y-3.5">
+              {mode === 'register' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                    {language === 'bn' ? 'আপনার নাম' : 'Full Name'}
+                  </label>
+                  <input
+                    type="text"
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder={language === 'bn' ? 'যেমন: রাফিদ' : 'e.g. John Doe'}
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition"
+                  />
+                  {fieldErrors.display_name && (
+                    <p className="text-[11px] text-red-400 mt-1">{fieldErrors.display_name[0]}</p>
+                  )}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  {language === 'bn' ? 'ইমেইল' : 'Email Address'}
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition"
+                />
+                {fieldErrors.email && (
+                  <p className="text-[11px] text-red-400 mt-1">{fieldErrors.email[0]}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  {language === 'bn' ? 'পাসওয়ার্ড' : 'Password'}
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full px-3.5 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400 transition"
+                />
+                {fieldErrors.password && (
+                  <p className="text-[11px] text-red-400 mt-1">{fieldErrors.password[0]}</p>
+                )}
+              </div>
+
+              {mode === 'register' && (
+                <div>
+                  <label className="block text-xs font-medium text-slate-300 mb-1">
+                    {language === 'bn' ? 'পছন্দের ভাষা' : 'Preferred Language'}
+                  </label>
+                  <select
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-slate-200 focus:outline-none focus:border-cyan-400"
+                  >
+                    <option value="bn">বাংলা (Bengali)</option>
+                    <option value="en">English</option>
+                  </select>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full mt-2 py-2.5 px-4 rounded-xl font-semibold text-sm bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 hover:brightness-110 active:scale-[0.98] transition shadow-lg shadow-cyan-500/25 disabled:opacity-50"
+              >
+                {isSubmitting
+                  ? language === 'bn' ? 'অপেক্ষা করুন...' : 'Processing...'
+                  : mode === 'login'
+                  ? language === 'bn' ? 'প্রবেশ করুন' : 'Sign In'
+                  : language === 'bn' ? 'অ্যাকাউন্ট খুলুন' : 'Create Account'}
+              </button>
+            </form>
+
+            <div className="mt-4 pt-3 border-t border-slate-800/80 text-center text-xs text-slate-400">
+              {language === 'bn' ? (
+                <span>
+                  কোনো ব্যক্তিগত ডেটা বা ওয়েবক্যাম ভিডিও ক্লাউডে পাঠানো হয় না।{' '}
+                  <span className="text-cyan-400 font-medium">১০০% অন-ডিভাইস AI</span>
+                </span>
+              ) : (
+                <span>
+                  No video or facial data is ever sent to our servers.{' '}
+                  <span className="text-cyan-400 font-medium">100% On-Device AI</span>
+                </span>
+              )}
+            </div>
+          </>
+        )}
+      </motion.div>
+    </div>
+  );
+}

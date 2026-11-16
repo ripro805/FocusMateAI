@@ -1,22 +1,16 @@
-"""
-Core API views for FocusMate AI - Module 1.
-"""
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
+from rest_framework.permissions import AllowAny
 
 class HealthCheckView(APIView):
     """
-    Health check endpoint to verify backend connectivity and service status.
-    GET /api/health/
-    Returns:
-        {
-            "status": "ok",
-            "service": "FocusMate AI",
-            "module": 1
-        }
+    Lightweight health-check endpoint to verify frontend-backend connectivity.
+    Open to anonymous access.
     """
-    def get(self, request, *args, **kwargs):
+    permission_classes = [AllowAny]
+
+    def get(self, request):
         return Response(
             {
                 "status": "ok",
