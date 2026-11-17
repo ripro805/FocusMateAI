@@ -85,10 +85,12 @@ export function useAttentionEngine({
   gentleMode = false,
   manualReadingMode = false,
   onFrameData = null, // for calibration wizard sample feeding
+  targetFps = null, // Module 7 Desk Stand: e.g. 10 FPS throttle
 }) {
   const engineRef = useRef(new AttentionEngine());
   const rafIdRef = useRef(null);
   const timeoutIdRef = useRef(null);
+  const lastFrameTimeRef = useRef(0);
   const lastStatePushRef = useRef(0);
   const lastBrightnessCheckRef = useRef(0);
   const currentBrightnessRef = useRef(120);
@@ -320,6 +322,8 @@ export function useAttentionEngine({
 
     let isCancelled = false;
 
+    const minInterval = targetFps ? 1000 / targetFps : 0;
+
     const rAFLoop = (timestamp) => {
       if (isCancelled) return;
 
@@ -329,7 +333,11 @@ export function useAttentionEngine({
         return;
       }
 
-      processFrame(timestamp);
+      const elapsed = timestamp - lastFrameTimeRef.current;
+      if (!minInterval || elapsed >= minInterval) {
+        lastFrameTimeRef.current = timestamp;
+        processFrame(timestamp);
+      }
       rafIdRef.current = requestAnimationFrame(rAFLoop);
     };
 

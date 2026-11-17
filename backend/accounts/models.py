@@ -110,6 +110,16 @@ class Profile(models.Model):
         ('en', 'English'),
     ]
 
+    PLAN_CHOICES = [
+        ('free', 'Free'),
+        ('premium', 'Premium'),
+    ]
+
+    ROLE_CHOICES = [
+        ('student', 'Student'),
+        ('parent', 'Parent'),
+    ]
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -117,6 +127,9 @@ class Profile(models.Model):
     )
     display_name = models.CharField(max_length=100, blank=True, default='')
     language = models.CharField(max_length=10, choices=LANGUAGE_CHOICES, default='bn')
+    coach_language = models.CharField(max_length=10, choices=LANGUAGE_CHOICES, default='bn')
+    plan = models.CharField(max_length=20, choices=PLAN_CHOICES, default='free')
+    role = models.CharField(max_length=20, choices=ROLE_CHOICES, default='student')
     timezone = models.CharField(max_length=50, default='Asia/Dhaka')
     daily_goal_minutes = models.PositiveIntegerField(default=120)
     settings = models.JSONField(
@@ -125,6 +138,11 @@ class Profile(models.Model):
         validators=[validate_settings_json]
     )
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def save(self, *args, **kwargs):
+        if not self.coach_language:
+            self.coach_language = self.language or 'bn'
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Profile for {self.user.email} ({self.display_name or 'No Name'})"

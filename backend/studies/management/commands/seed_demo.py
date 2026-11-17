@@ -319,9 +319,53 @@ class Command(BaseCommand):
 
         earned_badges = [b['code'] for b in state['badges'] if b['earned']]
 
+        # 5. Module 7 Coach Setup & Seed Reports
+        from coach.models import CoachConsent, CoachReport
+        from coach.constants import CURRENT_CONSENT_VERSION, PROMPT_VERSION
+        from coach.services import CoachService
+        from coach.context import build_weekly_context
+        from analytics.services import AnalyticsService
+
+        consent, _ = CoachConsent.objects.get_or_create(user=user)
+        consent.grant(CURRENT_CONSENT_VERSION)
+
+        user.profile.coach_language = "bn"
+        user.profile.plan = "free"
+        user.profile.save()
+
+        # Generate sample weekly plan for demo
+        analytics_svc = AnalyticsService(user)
+        overview_data = analytics_svc.get_overview(range_str='7d')
+        hourly = analytics_svc.get_hourly(range_str='7d')
+        subjects_data = analytics_svc.get_subjects(range_str='7d')
+
+        delta = overview_data.get('delta') or {}
+        analytics_overview = {
+            'total_focused_minutes': round(overview_data.get('focused_seconds', 0) / 60),
+            'weighted_focus_score': overview_data.get('weighted_focus_score', 0),
+            'delta_minutes_vs_prev': round(delta.get('score_points', 0) or 0) if isinstance(delta, dict) else 0,
+            'delta_score_points': delta.get('score_points', 0) if isinstance(delta, dict) else 0,
+            'days_studied': overview_data.get('days_studied', 0),
+            'daily_goal_minutes': getattr(user.profile, 'daily_goal_minutes', 120),
+            'goal_days_hit': overview_data.get('goal_hit_days', 0),
+            'session_count': overview_data.get('sessions_count', 0),
+            'avg_session_minutes': round(overview_data.get('avg_session_seconds', 0) / 60),
+            'sweet_spot_bucket_label': '25-45m',
+        }
+
+        ctx, mapping = build_weekly_context(analytics_overview, [], hourly, subjects_data, user.profile, {
+            'level_title': f"Level {state['level_info']['level']}",
+            'current_streak': state['streak_info']['current_streak'],
+        })
+        coach_svc = CoachService(user)
+        today = datetime.now(tz).date()
+        year, week_num, _ = today.isocalendar()
+        coach_svc.generate_weekly_plan(ctx, mapping, f"{year}-W{week_num:02d}")
+
         self.stdout.write(self.style.SUCCESS(
             f"Successfully seeded {total_sessions_created} sessions across 45 days for {demo_email}.\n"
             f"Gamification Recomputed: Level {state['level_info']['level']} ({state['total_xp']} XP), "
             f"Current Streak: {state['streak_info']['current_streak']}d, Longest: {state['streak_info']['longest_streak']}d, "
-            f"Freezes Left: {state['streak_info']['freezes_available']}, Badges Earned: {len(earned_badges)} {earned_badges}"
+            f"Freezes Left: {state['streak_info']['freezes_available']}, Badges Earned: {len(earned_badges)} {earned_badges}\n"
+            f"Coach Consent Granted (v{CURRENT_CONSENT_VERSION}) and Weekly Plan Generated."
         ))

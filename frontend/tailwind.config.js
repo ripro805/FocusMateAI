@@ -26,7 +26,8 @@ export default {
       fontFamily: {
         heading: ['Orbitron', 'sans-serif'],
         mono: ['Orbitron', 'monospace'],
-        sans: ['Inter', 'sans-serif'],
+        sans: ['Hind Siliguri', 'Inter', 'sans-serif'],
+        bengali: ['Hind Siliguri', 'Noto Sans Bengali', 'sans-serif'],
       },
       boxShadow: {
         'neon-cyan': '0 0 20px -3px rgba(34, 211, 238, 0.45)',

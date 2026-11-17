@@ -4,7 +4,7 @@
  * and live biometric telemetry cards.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 
 import { CameraHUD } from '../components/CameraHUD';
@@ -14,6 +14,8 @@ import { ControlBar } from '../components/ControlBar';
 import DraftRecoveryPrompt from '../components/DraftRecoveryPrompt';
 import PomodoroPanel from '../components/pomodoro/PomodoroPanel';
 import BreakScreen from '../components/pomodoro/BreakScreen';
+import PhoneFramingGuide from '../components/deskstand/PhoneFramingGuide';
+import { useT } from '../i18n/I18nContext';
 
 export default function LivePage({
   videoRef,
@@ -46,7 +48,18 @@ export default function LivePage({
   onSkipBreak,
   onExtendBreak,
   onDismissSmartBreak,
+  lowPower = null,
+  predictions = null,
+  onApplyAdaptivePomodoro = null,
 }) {
+  const t = useT();
+  const [showFramingGuide, setShowFramingGuide] = useState(false);
+  const [breakNudgeDismissed, setBreakNudgeDismissed] = useState(false);
+
+  const isLowPower = lowPower?.isLowPowerMode || false;
+  const breakNudgeMinute = predictions?.break_nudge_minute || 22;
+  const activeMinutes = Math.floor((engineState?.totalActiveTime || 0) / 60);
+  const shouldShowBreakNudge = isCameraActive && activeMinutes >= breakNudgeMinute && !breakNudgeDismissed && !pomodoroState?.isBreak;
   const containerVariants = {
     hidden: { opacity: 0 },
     visible: {
@@ -148,6 +161,105 @@ export default function LivePage({
           </motion.div>
         )}
 
+        {/* Desk Stand & Low-Power Mode Toolbar */}
+        <motion.div variants={itemVariants} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-2xl cyber-glass border border-slate-800 bg-slate-900/50">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => lowPower?.toggleLowPowerMode()}
+              className={`px-3 py-1.5 rounded-xl text-xs font-heading font-semibold transition-all flex items-center gap-1.5 ${
+                isLowPower
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm'
+                  : 'bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700/60'
+              }`}
+            >
+              <span>📱</span>
+              <span>{isLowPower ? t('live.desk_stand_active') : t('live.desk_stand_mode')}</span>
+            </button>
+
+            <button
+              onClick={() => setShowFramingGuide(true)}
+              className="px-2.5 py-1.5 rounded-xl text-xs text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition-colors flex items-center gap-1"
+              title={t('low_power.phone_guide_title')}
+            >
+              <span>📐</span>
+              <span className="hidden sm:inline">{t('low_power.phone_guide_title')}</span>
+            </button>
+          </div>
+
+          {/* Adaptive Pomodoro Chip from Coach */}
+          {predictions?.adaptive_pomodoro_minutes && (
+            <div className="flex items-center gap-2 text-xs">
+              <span className="text-slate-400 text-[11px]">
+                {t('live.adaptive_pomo_chip', { mins: predictions.adaptive_pomodoro_minutes })}
+              </span>
+              {onApplyAdaptivePomodoro && (
+                <button
+                  onClick={() => onApplyAdaptivePomodoro(predictions.adaptive_pomodoro_minutes)}
+                  className="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/10 text-cyan-400 hover:bg-cyan-500/20 border border-cyan-500/30 transition-colors"
+                >
+                  {t('live.apply_suggestion')}
+                </button>
+              )}
+            </div>
+          )}
+        </motion.div>
+
+        {/* Battery Low Warning */}
+        {lowPower?.showBatteryWarning && (
+          <motion.div
+            variants={itemVariants}
+            className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2">
+              <span className="text-base">🪫</span>
+              <span>{t('low_power.battery_warning')}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  lowPower.toggleLowPowerMode(true);
+                  lowPower.dismissBatteryWarning();
+                }}
+                className="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-semibold text-[11px] hover:bg-amber-400"
+              >
+                {t('low_power.enable')}
+              </button>
+              <button
+                onClick={() => lowPower.dismissBatteryWarning()}
+                className="text-amber-400 hover:text-amber-200 text-xs px-1"
+              >
+                ✕
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {/* Fatigue Onset Break Nudge */}
+        {shouldShowBreakNudge && (
+          <motion.div
+            variants={itemVariants}
+            className="p-3.5 rounded-xl bg-gradient-to-r from-violet-900/60 to-cyan-950/60 border border-cyan-500/40 text-xs text-cyan-200 flex items-center justify-between gap-3 shadow-lg animate-in slide-in-from-top-2"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="text-lg animate-bounce">☕</span>
+              <div>
+                <span className="font-semibold text-white block">
+                  {t('live.fatigue_onset_detected', { minute: breakNudgeMinute })}
+                </span>
+                <span className="text-slate-300">
+                  {t('live.take_a_break')}
+                </span>
+              </div>
+            </div>
+            <button
+              onClick={() => setBreakNudgeDismissed(true)}
+              className="text-slate-400 hover:text-white px-2 py-1 text-xs"
+            >
+              ✕
+            </button>
+          </motion.div>
+        )}
+
         {/* Central Workspace: Break Screen if in Break Phase; else Camera HUD & Metrics */}
         {pomodoroState?.isBreak ? (
           <motion.div variants={itemVariants} className="w-full">
@@ -237,6 +349,12 @@ export default function LivePage({
           </div>
         )}
       </motion.div>
+
+      {/* Phone Framing Setup Guide Modal */}
+      <PhoneFramingGuide
+        isOpen={showFramingGuide}
+        onClose={() => setShowFramingGuide(false)}
+      />
     </main>
   );
 }

@@ -33,7 +33,9 @@ export const CAMERA_CONFIG = {
   facingMode: 'user',
 };
 
-// MediaPipe Model URLs
+// MediaPipe Model URLs (Self-hosted offline first with CDN fallback)
+export const LOCAL_MEDIAPIPE_VISION_WASM = '/mediapipe/wasm';
+export const LOCAL_FACE_LANDMARKER_MODEL = '/models/face_landmarker.task';
 export const MEDIAPIPE_VISION_WASM_CDN = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
 export const FACE_LANDMARKER_MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
 

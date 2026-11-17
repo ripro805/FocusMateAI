@@ -5,13 +5,32 @@
 @layer base {
   body {
     background-color: #05060f;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Hind Siliguri', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    line-height: 1.6;
     color: #f1f5f9;
   }
 
   h1, h2, h3, h4, h5, h6, .font-heading {
-    font-family: 'Orbitron', sans-serif;
+    font-family: 'Orbitron', 'Hind Siliguri', sans-serif;
   }
+}
+
+/* OLED / Desk Stand Ultra-Low-Power Dimming */
+.oled-mode {
+  background-color: #000000 !important;
+}
+
+.oled-mode .cyber-glass,
+.oled-mode .cyber-glass-interactive {
+  background: #050505 !important;
+  backdrop-filter: none !important;
+  border-color: #1e293b !important;
+  box-shadow: none !important;
+}
+
+.oled-dimmed {
+  filter: brightness(0.4);
+  transition: filter 0.8s ease;
 }
 
 /* Custom Glassmorphism Panels */

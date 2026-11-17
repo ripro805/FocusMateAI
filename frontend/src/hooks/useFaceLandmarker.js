@@ -10,7 +10,12 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { FilesetResolver, FaceLandmarker } from '@mediapipe/tasks-vision';
-import { MEDIAPIPE_VISION_WASM_CDN, FACE_LANDMARKER_MODEL_URL } from '../lib/constants.js';
+import {
+  LOCAL_MEDIAPIPE_VISION_WASM,
+  LOCAL_FACE_LANDMARKER_MODEL,
+  MEDIAPIPE_VISION_WASM_CDN,
+  FACE_LANDMARKER_MODEL_URL,
+} from '../lib/constants.js';
 
 // Module-level singletons to survive React 18 StrictMode & avoid re-downloading 10MB model
 let cachedVisionResolver = null;
@@ -29,41 +34,57 @@ async function getOrCreateLandmarker() {
 
   initPromise = (async () => {
     try {
-      // 1. Initialize WebAssembly resolver
+      // 1. Initialize WebAssembly resolver (Local offline first, CDN fallback)
       if (!cachedVisionResolver) {
-        cachedVisionResolver = await FilesetResolver.forVisionTasks(MEDIAPIPE_VISION_WASM_CDN);
+        try {
+          cachedVisionResolver = await FilesetResolver.forVisionTasks(LOCAL_MEDIAPIPE_VISION_WASM);
+        } catch (localErr) {
+          console.warn('[FaceLandmarker] Local wasm failed, falling back to CDN...', localErr);
+          cachedVisionResolver = await FilesetResolver.forVisionTasks(MEDIAPIPE_VISION_WASM_CDN);
+        }
       }
 
       let landmarker = null;
       let delegate = 'GPU';
 
-      // 2. Attempt High-Performance GPU Delegate
-      try {
-        landmarker = await FaceLandmarker.createFromOptions(cachedVisionResolver, {
+      const createLandmarkerWithModel = async (modelPath, chosenDelegate) => {
+        return await FaceLandmarker.createFromOptions(cachedVisionResolver, {
           baseOptions: {
-            modelAssetPath: FACE_LANDMARKER_MODEL_URL,
-            delegate: 'GPU',
+            modelAssetPath: modelPath,
+            delegate: chosenDelegate,
           },
           outputFaceBlendshapes: false,
           outputFacialTransformationMatrixes: true,
           runningMode: 'VIDEO',
           numFaces: 1,
         });
-        delegate = 'GPU';
-      } catch (gpuErr) {
-        console.warn('FaceLandmarker: GPU delegate failed, auto-falling back to CPU delegate...', gpuErr);
-        // 3. Fallback to CPU Delegate
-        landmarker = await FaceLandmarker.createFromOptions(cachedVisionResolver, {
-          baseOptions: {
-            modelAssetPath: FACE_LANDMARKER_MODEL_URL,
-            delegate: 'CPU',
-          },
-          outputFaceBlendshapes: false,
-          outputFacialTransformationMatrixes: true,
-          runningMode: 'VIDEO',
-          numFaces: 1,
-        });
-        delegate = 'CPU';
+      };
+
+      // 2. Try loading model (local first, then CDN) with GPU first, fallback to CPU
+      const modelCandidates = [LOCAL_FACE_LANDMARKER_MODEL, FACE_LANDMARKER_MODEL_URL];
+      let loaded = false;
+
+      for (const modelPath of modelCandidates) {
+        try {
+          landmarker = await createLandmarkerWithModel(modelPath, 'GPU');
+          delegate = 'GPU';
+          loaded = true;
+          break;
+        } catch (gpuErr) {
+          console.warn(`[FaceLandmarker] GPU failed with ${modelPath}, trying CPU...`, gpuErr);
+          try {
+            landmarker = await createLandmarkerWithModel(modelPath, 'CPU');
+            delegate = 'CPU';
+            loaded = true;
+            break;
+          } catch (cpuErr) {
+            console.warn(`[FaceLandmarker] CPU failed with ${modelPath}:`, cpuErr);
+          }
+        }
+      }
+
+      if (!loaded || !landmarker) {
+        throw new Error('Failed to initialize FaceLandmarker with any delegate or model source.');
       }
 
       cachedLandmarker = landmarker;

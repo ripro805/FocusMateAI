@@ -18,6 +18,7 @@ urlpatterns = [
     path('api/v1/', include('studies.urls')),
     path('api/v1/analytics/', include('analytics.urls')),
     path('api/v1/gamification/', include('gamification.urls')),
+    path('api/v1/coach/', include('coach.urls')),
 
     # OpenAPI 3 Schema & Swagger UI
     path('api/v1/schema/', SpectacularAPIView.as_view(), name='schema'),

@@ -14,11 +14,14 @@ class ProfileSerializer(serializers.ModelSerializer):
         fields = [
             'display_name',
             'language',
+            'coach_language',
+            'plan',
+            'role',
             'timezone',
             'daily_goal_minutes',
             'created_at',
         ]
-        read_only_fields = ['created_at']
+        read_only_fields = ['created_at', 'plan', 'role']
 
     def validate_daily_goal_minutes(self, value):
         if value < 10 or value > 1440:

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import Confetti from './gamification/Confetti.jsx';
 import LevelBadge from './gamification/LevelBadge.jsx';
+import DebriefCard from './coach/DebriefCard.jsx';
 
 function formatDuration(seconds) {
   const m = Math.floor(seconds / 60);
@@ -304,6 +305,16 @@ export default function SessionSummary({ sessionData, onClose, onSaveNotes, onOp
             </div>
           </div>
         </div>
+
+        {/* Module 7 AI Coach Debrief (for sessions >= 10m) */}
+        {!isGuest && (
+          <div className="mt-4">
+            <DebriefCard
+              sessionId={sessionData.id || sessionData.client_id}
+              durationSeconds={duration_seconds}
+            />
+          </div>
+        )}
 
         {/* Notes form */}
         <form onSubmit={handleNotesSubmit} className="mt-4">

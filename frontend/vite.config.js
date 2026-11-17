@@ -1,9 +1,72 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'prompt', // Custom prompt to defer update during active study session
+      includeAssets: ['favicon.svg', 'icons/*.png', 'models/*.task', 'mediapipe/wasm/*'],
+      manifest: {
+        name: 'FocusMate AI - ফোকাসমেট এআই',
+        short_name: 'FocusMate',
+        description: 'শিক্ষার্থীদের জন্য রিয়েল-টাইম মনোযোগ ও ক্লান্তি শনাক্তকরণ এআই সহকারী',
+        theme_color: '#0f172a',
+        background_color: '#020617',
+        display: 'standalone',
+        orientation: 'portrait-primary',
+        start_url: '/',
+        icons: [
+          {
+            src: '/icons/icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+          },
+          {
+            src: '/icons/icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+          },
+          {
+            src: '/icons/icon-maskable.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,task}'],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, // 6 MB for face_landmarker.task
+        runtimeCaching: [
+          {
+            // Cache local MediaPipe tasks and wasm models CacheFirst
+            urlPattern: ({ url }) => url.pathname.startsWith('/models/') || url.pathname.startsWith('/mediapipe/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'mediapipe-assets',
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
+              },
+            },
+          },
+          {
+            // NEVER cache API requests (tokens, telemetry, consent, coach)
+            urlPattern: ({ url }) => url.pathname.startsWith('/api/'),
+            handler: 'NetworkOnly',
+          },
+          {
+            // NEVER cache WebSocket endpoints
+            urlPattern: ({ url }) => url.pathname.startsWith('/ws/'),
+            handler: 'NetworkOnly',
+          },
+        ],
+      },
+    }),
+  ],
   server: {
     port: 5173,
     host: true,

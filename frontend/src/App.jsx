@@ -45,6 +45,7 @@ import AccountMenu from './components/AccountMenu';
 import SyncBadge from './components/SyncBadge';
 import SessionSummary from './components/SessionSummary';
 import HistoryList from './components/HistoryList';
+import PwaManager from './components/pwa/PwaManager';
 
 // Module 5 Gamification & Pomodoro
 import { usePomodoro } from './hooks/usePomodoro';
@@ -52,6 +53,11 @@ import { useGamification } from './hooks/useGamification';
 import XPBar from './components/gamification/XPBar';
 import ShareDialog from './components/gamification/ShareDialog';
 import RewardsModal from './components/gamification/RewardsModal';
+
+// Module 7 AI Coach & Low-Power / i18n
+import { useLowPowerMode } from './hooks/useLowPowerMode';
+import { useCoachPredictions } from './hooks/useCoachPredictions';
+import { useT } from './i18n/I18nContext';
 
 // Page Components
 import LivePage from './pages/LivePage';
@@ -61,6 +67,7 @@ const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const SessionDetailPage = lazy(() => import('./pages/SessionDetailPage'));
 const WeeklyReportPage = lazy(() => import('./pages/WeeklyReportPage'));
 const AchievementsPage = lazy(() => import('./pages/AchievementsPage'));
+const CoachPage = lazy(() => import('./pages/CoachPage'));
 
 function PageLoadingFallback() {
   return (
@@ -81,6 +88,10 @@ function AppContent() {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
   const { saveCompletedSession } = useSync();
+  const t = useT();
+  const lowPower = useLowPowerMode();
+  const isParent = user?.profile?.role === 'parent';
+  const { predictions } = useCoachPredictions(isAuthenticated && !isParent);
 
   // Local Settings & State
   const [settings, setSettings] = useState(() => loadSettings());
@@ -179,6 +190,7 @@ function AppContent() {
     gentleMode: settings.gentleMode,
     manualReadingMode: settings.readingMode === 'always',
     onFrameData: feedFrame,
+    targetFps: lowPower.isLowPowerMode ? 10 : null,
   });
 
   // 6. Session Recording & Crash Recovery Hook
@@ -470,7 +482,12 @@ function AppContent() {
   }, []);
 
   return (
-    <div className="relative min-h-screen text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200 pb-16 md:pb-0">
+    <div
+      onClick={lowPower.isDimmed ? lowPower.wakeScreen : undefined}
+      className={`relative min-h-screen text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200 pb-16 md:pb-0 ${
+        lowPower.isLowPowerMode ? 'oled-mode' : ''
+      } ${lowPower.isDimmed ? 'oled-dimmed' : ''}`}
+    >
       {/* Background Atmosphere FX */}
       <BackgroundFX state={isCameraActive ? engineState.state : ATTENTION_STATES.IDLE} />
 
@@ -700,6 +717,20 @@ function AppContent() {
                 <span>📑</span>
                 <span>সাপ্তাহিক রিপোর্ট</span>
               </NavLink>
+
+              <NavLink
+                to="/coach"
+                className={({ isActive }) =>
+                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                    isActive
+                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                  }`
+                }
+              >
+                <span>🧠</span>
+                <span>{t('nav.coach')}</span>
+              </NavLink>
             </nav>
           </div>
 
@@ -815,6 +846,13 @@ function AppContent() {
               onSkipBreak={pomodoro.skipBreak}
               onExtendBreak={pomodoro.extendBreak}
               onDismissSmartBreak={pomodoro.dismissSmartBreak}
+              lowPower={lowPower}
+              predictions={predictions}
+              onApplyAdaptivePomodoro={(mins) => {
+                try {
+                  localStorage.setItem('focusmate_pomodoro_work_duration', String(mins));
+                } catch {}
+              }}
             />
           }
         />
@@ -860,6 +898,15 @@ function AppContent() {
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <WeeklyReportPage />
+            </Suspense>
+          }
+        />
+
+        <Route
+          path="/coach"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <CoachPage />
             </Suspense>
           }
         />
@@ -928,7 +975,22 @@ function AppContent() {
           <span className="text-base">📑</span>
           <span>রিপোর্ট</span>
         </NavLink>
+
+        <NavLink
+          to="/coach"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+            }`
+          }
+        >
+          <span className="text-base">🧠</span>
+          <span>{t('nav.coach')}</span>
+        </NavLink>
       </div>
+
+      {/* PWA Manager (Update deferral during active study & Install prompt) */}
+      <PwaManager isSessionActive={isCameraActive} />
     </div>
   );
 }
