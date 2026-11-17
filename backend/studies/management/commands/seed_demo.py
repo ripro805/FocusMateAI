@@ -1,18 +1,28 @@
+"""
+FocusMate AI - Extended Demo Seed Command (Module 4)
+Generates 60 days of realistic study sessions for demo@focusmate.local with planted patterns:
+- Strong focus between 8:00 AM - 11:00 AM
+- Drowsy / low-energy window after 3:00 PM (15:00 - 18:00)
+- Higher Mathematics as the weakest subject vs Physics/Programming
+- 25-45 minute sessions as the sweet spot
+- Clear weekly rhythm with occasional rest days
+- Real discrete events (yawns, microsleeps, smart alerts)
+"""
 import random
 import uuid
 import math
-from datetime import timedelta
+from datetime import datetime, timedelta, time
+from zoneinfo import ZoneInfo
 from django.core.management.base import BaseCommand
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.utils import timezone
 from studies.models import Subject, StudySession, SessionEvent
 
 User = get_user_model()
 
 
 class Command(BaseCommand):
-    help = "Seeds realistic study sessions over the past 30 days for demo purposes (only when DEBUG=True)."
+    help = "Seeds 60 days of realistic study sessions with planted patterns for Module 4 analytics demo."
 
     def handle(self, *args, **options):
         if not settings.DEBUG:
@@ -21,8 +31,9 @@ class Command(BaseCommand):
 
         demo_email = "demo@focusmate.local"
         demo_password = "DemoPass123!"
+        tz = ZoneInfo("Asia/Dhaka")
 
-        # Create or update demo user
+        # 1. Ensure user exists
         user, created = User.objects.get_or_create(email=demo_email)
         user.set_password(demo_password)
         user.save()
@@ -44,7 +55,7 @@ class Command(BaseCommand):
         }
         user.profile.save()
 
-        # Set calibration data
+        # Calibration
         user.calibration.data = {
             "isCalibrated": True,
             "openEAR": 0.32,
@@ -59,173 +70,239 @@ class Command(BaseCommand):
         user.calibration.version = 1
         user.calibration.save()
 
-        self.stdout.write(self.style.SUCCESS(f"User {demo_email} ready."))
+        self.stdout.write(self.style.SUCCESS(f"User {demo_email} profile prepared."))
 
-        # Create 5 Subjects
+        # 2. Subjects Setup
         subjects_data = [
-            ("Higher Mathematics", "#38bdf8"),
-            ("Physics Mechanics", "#34d399"),
-            ("Organic Chemistry", "#a78bfa"),
-            ("English Literature", "#fbbf24"),
-            ("Computer Programming", "#f43f5e"),
+            ("Higher Mathematics", "#F59E0B"),     # Weakest subject (~55-62% score)
+            ("Physics Mechanics", "#3B82F6"),      # Strong subject (~85-92% score)
+            ("Computer Programming", "#06B6D4"),   # Strong subject (~86-94% score)
+            ("Organic Chemistry", "#10B981"),      # Moderate subject (~74-82% score)
+            ("English Literature", "#A78BFA"),     # Moderate subject (~75-80% score)
         ]
 
-        subject_objs = []
+        subject_map = {}
         for name, color in subjects_data:
             subj, _ = Subject.objects.get_or_create(
                 user=user,
                 name=name,
                 defaults={"color": color, "archived": False}
             )
-            subject_objs.append(subj)
+            subj.color = color
+            subj.save()
+            subject_map[name] = subj
 
-        # Clear past sessions for a clean seed
+        # Clear existing sessions for clean seed
         StudySession.objects.filter(user=user).delete()
 
-        now = timezone.now()
-        total_sessions = 32
+        # 3. Generate 60 Days of Data
+        now_local = datetime.now(tz)
+        today = now_local.date()
 
-        self.stdout.write("Generating 32 realistic sessions across the last 30 days...")
+        self.stdout.write("Generating 60 days of patterned study sessions...")
 
-        for i in range(total_sessions):
-            # Spread sessions across the last 30 days
-            days_ago = (total_sessions - 1 - i) * (28 / total_sessions)
-            session_date = now - timedelta(days=days_ago)
+        random.seed(42)  # Deterministic seed for reproducible patterns
 
-            # Hour of day pattern: mostly afternoon (14:00 - 18:00) and evening (20:00 - 23:00)
-            hour = random.choice([10, 11, 14, 15, 16, 19, 20, 21, 22])
-            minute = random.randint(0, 50)
-            start_time = session_date.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        sessions_to_create = []
+        events_to_create = []
 
-            # Duration: between 25 and 75 minutes (1500 to 4500 seconds)
-            duration = random.randint(1500, 4500)
-            end_time = start_time + timedelta(seconds=duration)
+        total_sessions_created = 0
 
-            # Choose subject
-            subject = random.choice(subject_objs)
+        # Loop from 59 days ago to today
+        for days_ago in range(59, -1, -1):
+            target_date = today - timedelta(days=days_ago)
+            weekday = target_date.weekday()  # 0=Monday, 6=Sunday
 
-            # Generate realistic focus/reading/distracted/drowsy/away splits
-            # Weekly pattern: weekends slightly more fatigue
-            is_weekend = start_time.weekday() in (4, 5) # Fri, Sat in Bangladesh
-            target_focus_pct = random.uniform(0.65, 0.82) if is_weekend else random.uniform(0.78, 0.94)
+            # Skip some days to create realistic calendar gaps (e.g. 1 out of 4 days rest)
+            if weekday == 6 and (days_ago % 2 == 0):
+                continue  # Skip some Sundays
+            if weekday == 3 and (days_ago % 5 == 0):
+                continue  # Skip occasional Thursdays
 
-            focused_reading_total = int(duration * target_focus_pct)
-            reading_ratio = random.uniform(0.15, 0.35)
-            reading_seconds = int(focused_reading_total * reading_ratio)
-            focused_seconds = focused_reading_total - reading_seconds
+            # Decide how many sessions today (1 to 3)
+            num_sessions = random.choices([1, 2, 3], weights=[30, 50, 20])[0]
 
-            remaining = max(0, duration - focused_reading_total)
-            distracted_seconds = int(remaining * random.uniform(0.45, 0.60))
-            drowsy_seconds = int(remaining * random.uniform(0.15, 0.25))
-            away_seconds = max(0, remaining - (distracted_seconds + drowsy_seconds))
-            # Adjust focused to ensure sum == duration exactly
-            focused_seconds = duration - (reading_seconds + distracted_seconds + drowsy_seconds + away_seconds)
+            # Available slots today
+            slots = []
+            # Morning slot: 8am - 11am (Strong focus)
+            if random.random() < 0.75:
+                morning_hour = random.choice([8, 9, 10])
+                slots.append((morning_hour, "morning"))
+            # Afternoon slot: 3pm - 6pm (Drowsy / Low Energy)
+            if random.random() < 0.65:
+                afternoon_hour = random.choice([15, 16, 17])
+                slots.append((afternoon_hour, "afternoon"))
+            # Evening slot: 8pm - 10pm (Normal)
+            if len(slots) < num_sessions and random.random() < 0.60:
+                evening_hour = random.choice([20, 21])
+                slots.append((evening_hour, "evening"))
 
-            # Compute server-accurate focus score
-            focus_score = round(((focused_seconds + reading_seconds) / duration) * 100.0, 1)
+            slots = slots[:num_sessions]
 
-            # Timeline string generation (1 char per 10s bucket)
-            bucket_count = math.ceil(duration / 10.0)
-            buckets = []
-            for _ in range(bucket_count):
-                roll = random.random()
-                if roll < (focused_seconds / duration):
-                    buckets.append('F')
-                elif roll < ((focused_seconds + reading_seconds) / duration):
-                    buckets.append('R')
-                elif roll < ((focused_seconds + reading_seconds + distracted_seconds) / duration):
-                    buckets.append('D')
-                elif roll < ((focused_seconds + reading_seconds + distracted_seconds + drowsy_seconds) / duration):
-                    buckets.append('Z')
+            for hour, slot_type in slots:
+                minute = random.randint(0, 40)
+                start_dt = datetime.combine(target_date, time(hour, minute), tzinfo=tz)
+
+                # Duration logic:
+                # 25-45m is the sweet spot
+                # occasional >60m to exhibit long session fatigue
+                if slot_type == "morning":
+                    # Sweet spot length
+                    duration_sec = random.choice([1800, 2100, 2400, 2700])  # 30-45m
+                    # Mornings: Physics, Programming, Math
+                    subj_name = random.choice(["Physics Mechanics", "Computer Programming", "Higher Mathematics"])
+                elif slot_type == "afternoon":
+                    # Afternoon: sometimes long session (fatigue test) or normal
+                    duration_sec = random.choice([2400, 3600, 4200, 4800])  # 40m - 80m
+                    subj_name = random.choice(["Higher Mathematics", "Organic Chemistry", "English Literature"])
                 else:
-                    buckets.append('A')
-            timeline_str = "".join(buckets)
+                    duration_sec = random.choice([1500, 1800, 2700, 3600])
+                    subj_name = random.choice(["Computer Programming", "Physics Mechanics", "Organic Chemistry"])
 
-            # Fatigue & alertness metrics
-            yawn_count = random.randint(0, 4) if is_weekend else random.randint(0, 2)
-            microsleep_count = 1 if drowsy_seconds > 120 else 0
-            blink_count = int((duration / 60.0) * random.uniform(14, 22))
-            avg_perclos = round(random.uniform(6.0, 18.0) if not is_weekend else random.uniform(12.0, 26.0), 1)
-            max_perclos = round(avg_perclos + random.uniform(4.0, 12.0), 1)
+                end_dt = start_dt + timedelta(seconds=duration_sec)
+                subject = subject_map[subj_name]
 
-            alerts_l1 = random.randint(1, 5)
-            alerts_l2 = random.randint(0, 3)
-            alerts_l3 = 1 if drowsy_seconds > 180 else 0
+                # Focus Score calculation based on planted rules:
+                # 1. Morning (8-11am): 85-95%
+                # 2. Afternoon (3-6pm): 50-65% (Drowsy!)
+                # 3. Evening: 75-85%
+                # 4. Math penalty: -12% focus score
+                # 5. Long session (>60m): -15% focus score drop
+                if slot_type == "morning":
+                    target_score = random.uniform(86.0, 95.0)
+                elif slot_type == "afternoon":
+                    target_score = random.uniform(50.0, 62.0)
+                else:
+                    target_score = random.uniform(75.0, 85.0)
 
-            longest_streak = random.randint(int(duration * 0.25), int(duration * 0.65))
+                if subj_name == "Higher Mathematics":
+                    target_score -= 10.0  # Math weakness
 
-            session = StudySession.objects.create(
-                client_id=uuid.uuid4(),
-                user=user,
-                subject=subject,
-                started_at=start_time,
-                ended_at=end_time,
-                duration_seconds=duration,
-                focused_seconds=focused_seconds,
-                reading_seconds=reading_seconds,
-                distracted_seconds=distracted_seconds,
-                drowsy_seconds=drowsy_seconds,
-                away_seconds=away_seconds,
-                focus_score=focus_score,
-                longest_focus_streak_seconds=longest_streak,
-                blink_count=blink_count,
-                yawn_count=yawn_count,
-                microsleep_count=microsleep_count,
-                avg_perclos=avg_perclos,
-                max_perclos=max_perclos,
-                alerts_level1=alerts_l1,
-                alerts_level2=alerts_l2,
-                alerts_level3=alerts_l3,
-                sensitivity="medium",
-                gentle_mode=False,
-                calibrated=True,
-                device_type="desktop",
-                app_version="3.0.0",
-                timeline=timeline_str,
-                notes=f"Chapter study on {subject.name}. Felt steady focus." if i % 3 == 0 else ""
-            )
+                if duration_sec > 3600:
+                    target_score -= 12.0  # Long session fatigue drop
 
-            # Add sample discrete events
-            events = []
-            if reading_seconds > 0:
-                events.append(SessionEvent(
-                    session=session,
-                    type='mode_reading_on',
-                    offset_seconds=random.randint(60, 200),
-                    payload={'pitch': 24.5}
-                ))
-                events.append(SessionEvent(
-                    session=session,
-                    type='mode_reading_off',
-                    offset_seconds=random.randint(600, 1200),
-                    payload={}
-                ))
-            if yawn_count > 0:
-                for y in range(yawn_count):
-                    events.append(SessionEvent(
+                target_score = max(40.0, min(96.0, target_score))
+
+                # Break down seconds into states: focused, reading, distracted, drowsy, away
+                focused_time = int(duration_sec * (target_score / 100.0))
+                remaining = duration_sec - focused_time
+
+                # Split focused_time into focused and reading
+                reading_share = random.uniform(0.15, 0.30)
+                reading_sec = int(focused_time * reading_share)
+                focused_sec = focused_time - reading_sec
+
+                if slot_type == "afternoon":
+                    # High drowsy
+                    drowsy_sec = int(remaining * random.uniform(0.60, 0.85))
+                    distracted_sec = remaining - drowsy_sec
+                else:
+                    # Low drowsy, mostly distracted
+                    drowsy_sec = int(remaining * random.uniform(0.10, 0.25))
+                    distracted_sec = remaining - drowsy_sec
+
+                away_sec = 0
+                # Exact balance
+                focused_sec = duration_sec - (reading_sec + distracted_sec + drowsy_sec)
+
+                # Generate 10-second timeline string
+                num_buckets = math.ceil(duration_sec / 10)
+                f_buckets = math.floor(focused_sec / 10)
+                r_buckets = math.floor(reading_sec / 10)
+                d_buckets = math.floor(distracted_sec / 10)
+                z_buckets = math.floor(drowsy_sec / 10)
+                remaining_buckets = num_buckets - (f_buckets + r_buckets + d_buckets + z_buckets)
+                f_buckets += remaining_buckets
+
+                timeline = ("F" * f_buckets) + ("R" * r_buckets) + ("D" * d_buckets) + ("Z" * z_buckets)
+                timeline = timeline[:num_buckets]
+
+                # Longest streak
+                longest_streak = min(duration_sec, int(focused_time * random.uniform(0.5, 0.85)))
+
+                # Blinks & Yawns
+                minutes = duration_sec / 60
+                blinks = int(minutes * random.uniform(14, 22))
+
+                if slot_type == "afternoon" or drowsy_sec > 600:
+                    yawns = random.randint(3, 7)
+                    microsleeps = random.randint(1, 3)
+                    l1 = random.randint(2, 5)
+                    l2 = random.randint(1, 3)
+                    l3 = 1 if duration_sec > 2700 else 0
+                else:
+                    yawns = random.randint(0, 1)
+                    microsleeps = 0
+                    l1 = random.randint(0, 1)
+                    l2 = 0
+                    l3 = 0
+
+                computed_score = round(((focused_sec + reading_sec) / duration_sec) * 100, 1)
+
+                session = StudySession(
+                    id=uuid.uuid4(),
+                    client_id=uuid.uuid4(),
+                    user=user,
+                    subject=subject,
+                    started_at=start_dt,
+                    ended_at=end_dt,
+                    duration_seconds=duration_sec,
+                    focused_seconds=focused_sec,
+                    reading_seconds=reading_sec,
+                    distracted_seconds=distracted_sec,
+                    drowsy_seconds=drowsy_sec,
+                    away_seconds=0,
+                    focus_score=computed_score,
+                    longest_focus_streak_seconds=longest_streak,
+                    blink_count=blinks,
+                    yawn_count=yawns,
+                    microsleep_count=microsleeps,
+                    avg_perclos=round(drowsy_sec / duration_sec * 0.4, 4),
+                    max_perclos=round(min(1.0, (drowsy_sec / duration_sec * 0.6) + 0.1), 4),
+                    alerts_level1=l1,
+                    alerts_level2=l2,
+                    alerts_level3=l3,
+                    sensitivity="medium",
+                    gentle_mode=False,
+                    calibrated=True,
+                    device_type="desktop",
+                    app_version="1.4.0",
+                    timeline=timeline,
+                    notes=f"{subj_name} deep work session ({slot_type})",
+                )
+                sessions_to_create.append(session)
+                total_sessions_created += 1
+
+                # Events
+                if yawns > 0:
+                    for y_i in range(yawns):
+                        events_to_create.append(SessionEvent(
+                            session=session,
+                            type="yawn",
+                            offset_seconds=random.randint(300, max(301, duration_sec - 100)),
+                            payload={"mar": round(random.uniform(0.65, 0.85), 2)}
+                        ))
+                if microsleeps > 0:
+                    for m_i in range(microsleeps):
+                        events_to_create.append(SessionEvent(
+                            session=session,
+                            type="microsleep",
+                            offset_seconds=random.randint(1200, max(1201, duration_sec - 50)),
+                            payload={"ear": round(random.uniform(0.08, 0.14), 2)}
+                        ))
+                if l3 > 0:
+                    # Late alert after 45m
+                    events_to_create.append(SessionEvent(
                         session=session,
-                        type='yawn',
-                        offset_seconds=random.randint(300, duration - 100),
-                        payload={'mar': 0.64}
+                        type="alert_l3",
+                        offset_seconds=min(duration_sec - 60, random.randint(2800, 3600)),
+                        payload={"reason": "persistent_drowsy"}
                     ))
-            if alerts_l1 > 0:
-                events.append(SessionEvent(
-                    session=session,
-                    type='alert_l1',
-                    offset_seconds=random.randint(400, duration - 200),
-                    payload={'reason': 'gaze_away'}
-                ))
-            if alerts_l2 > 0:
-                events.append(SessionEvent(
-                    session=session,
-                    type='alert_l2',
-                    offset_seconds=random.randint(800, duration - 100),
-                    payload={'reason': 'eyes_closed'}
-                ))
 
-            SessionEvent.objects.bulk_create(events)
+        # Bulk save
+        StudySession.objects.bulk_create(sessions_to_create)
+        SessionEvent.objects.bulk_create(events_to_create)
 
         self.stdout.write(self.style.SUCCESS(
-            f"Successfully seeded demo user '{demo_email}' with password '{demo_password}' "
-            f"and 32 study sessions across 5 subjects."
+            f"Successfully seeded {total_sessions_created} patterned sessions and {len(events_to_create)} events across 60 days for {demo_email}."
         ))

@@ -1,18 +1,21 @@
 /**
- * FocusMate AI - Module 3 Master Application
- * Real-time attention, drowsiness & fatigue detection web app for students.
+ * FocusMate AI - Module 4 Master Application
+ * Real-time attention, drowsiness & fatigue detection web app with deep study analytics.
  *
- * Module 3 Enhancements:
- * - Student Account & Custom User Authentication (SimpleJWT HttpOnly cookie)
- * - Offline-first Session Recording Pipeline with Crash Recovery (IndexedDB)
- * - Automatic Exponential Backoff Cloud Synchronization
- * - Academic Subject Selector & Study Session Analytics Breakdown
- * - Session Summary Modal & Interactive Timeline Bucket Visualizer
- * - Historical Study Log with CSV/JSON Export
+ * Module 4 Enhancements:
+ * - Immersive Analytics Dashboard with 11 REST API endpoints & pure on-device parity for guests
+ * - 24-hour chronotype analysis & 7x24 weekday-hour focus heatmap
+ * - 26-week activity calendar heatmap with quantile distribution
+ * - Dual-axis daily study trends & state distribution donuts
+ * - Deterministic, rule-based AI insights & actionable suggestions (no external LLM calls)
+ * - Single-session deep dive with interactive 10-second timeline strip & event markers
+ * - Weekly executive report with PDF-ready print stylesheets
+ * - React Router code-splitting with React.lazy + Suspense for instantaneous live vision loading
  * - Privacy Guarantee: 100% On-Device WebAssembly Vision & Zero Facial Data Sent to Backend
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { BrowserRouter, Routes, Route, NavLink, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 
 // Contexts & Auth/Sync
@@ -30,12 +33,8 @@ import { checkBackendHealth } from './api/client';
 import { ATTENTION_STATES } from './lib/constants';
 import { loadSettings, saveSettings } from './lib/sensitivity';
 
-// UI Components
+// Modals & Floating UI Components
 import { BackgroundFX } from './components/BackgroundFX';
-import { CameraHUD } from './components/CameraHUD';
-import { StatusOrb } from './components/StatusOrb';
-import { MetricsGrid } from './components/MetricCard';
-import { ControlBar } from './components/ControlBar';
 import { PermissionGate } from './components/PermissionGate';
 import { CalibrationWizard } from './components/CalibrationWizard';
 import { AlertOverlay } from './components/AlertOverlay';
@@ -46,9 +45,32 @@ import AccountMenu from './components/AccountMenu';
 import SyncBadge from './components/SyncBadge';
 import SessionSummary from './components/SessionSummary';
 import HistoryList from './components/HistoryList';
-import DraftRecoveryPrompt from './components/DraftRecoveryPrompt';
 
-export default function App() {
+// Page Components
+import LivePage from './pages/LivePage';
+
+// Lazy Loaded Analytics Pages (Code-splitting keeps initial live vision bundle small)
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const SessionDetailPage = lazy(() => import('./pages/SessionDetailPage'));
+const WeeklyReportPage = lazy(() => import('./pages/WeeklyReportPage'));
+
+function PageLoadingFallback() {
+  return (
+    <div className="flex-1 flex flex-col items-center justify-center min-h-[60vh] gap-3">
+      <div className="relative w-12 h-12">
+        <div className="absolute inset-0 rounded-full border-2 border-cyan-500/20 animate-ping" />
+        <div className="w-12 h-12 rounded-full border-2 border-transparent border-t-cyan-400 border-r-cyan-400 animate-spin" />
+      </div>
+      <span className="text-xs font-mono text-cyan-300 tracking-wider">
+        ANALYTICS ENGINE INITIALIZING...
+      </span>
+    </div>
+  );
+}
+
+function AppContent() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
   const { saveCompletedSession } = useSync();
 
@@ -62,7 +84,7 @@ export default function App() {
   // Active Subject
   const [activeSubject, setActiveSubject] = useState(null);
 
-  // Module 3 Modals
+  // Modals & Notifications
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login');
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
@@ -145,7 +167,7 @@ export default function App() {
     onFrameData: feedFrame,
   });
 
-  // 6. Module 3 Session Recording & Crash Recovery Hook
+  // 6. Session Recording & Crash Recovery Hook
   const {
     isRecording,
     start: startRecording,
@@ -158,7 +180,7 @@ export default function App() {
     discardDraft,
   } = useSessionRecorder();
 
-  // Event tracking references to prevent duplicate triggers
+  // Event tracking references
   const prevBlinkCountRef = useRef(0);
   const prevYawningRef = useRef(false);
   const prevMicrosleepRef = useRef(false);
@@ -231,7 +253,6 @@ export default function App() {
   // Check backend health on initial load
   useEffect(() => {
     let isCancelled = false;
-
     async function checkHealth() {
       setBackendStatus((prev) => ({ ...prev, checking: true }));
       const result = await checkBackendHealth();
@@ -274,14 +295,13 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Update Settings handler
+  // Settings handlers
   const handleUpdateSetting = (key, val) => {
     const updated = { ...settings, [key]: val };
     setSettings(updated);
     saveSettings(updated);
   };
 
-  // Reset Settings to defaults
   const handleResetDefaults = () => {
     const def = {
       sensitivity: 'medium',
@@ -297,7 +317,7 @@ export default function App() {
     saveSettings(def);
   };
 
-  // Handle Start Session
+  // Start Live Session
   const handleStartSession = async () => {
     unlockAudio();
     const success = await startCamera();
@@ -311,7 +331,7 @@ export default function App() {
     }
   };
 
-  // Handle Stop Session & Record
+  // Stop Live Session & Record
   const handleStopSession = async () => {
     stopCamera();
     stopAlertSession();
@@ -332,7 +352,7 @@ export default function App() {
     }
   };
 
-  // Handle Draft Recovery
+  // Draft Recovery
   const handleRecoverDraft = async () => {
     const recovered = await recoverDraft();
     if (recovered && recovered.data) {
@@ -347,7 +367,7 @@ export default function App() {
     }
   };
 
-  // Open Calibration (ensure camera is live)
+  // Open Calibration
   const handleOpenCalibration = async () => {
     unlockAudio();
     if (!isCameraActive) {
@@ -373,33 +393,13 @@ export default function App() {
     return () => cancelAnimationFrame(animId);
   }, []);
 
-  // Container motion stagger variants
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.1,
-        delayChildren: 0.05,
-      },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 15 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.45, ease: 'easeOut' } },
-  };
-
   return (
-    <div className="relative min-h-screen text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200">
+    <div className="relative min-h-screen text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200 pb-16 md:pb-0">
       {/* Background Atmosphere FX */}
       <BackgroundFX state={isCameraActive ? engineState.state : ATTENTION_STATES.IDLE} />
 
       {/* Multi-Level Alert Overlay */}
-      <AlertOverlay
-        alert={activeAlert}
-        onDismiss={dismissAlert}
-      />
+      <AlertOverlay alert={activeAlert} onDismiss={dismissAlert} />
 
       {/* Toast Notification */}
       <AnimatePresence>
@@ -470,20 +470,20 @@ export default function App() {
         fps={fps}
       />
 
-      {/* Module 3 Auth Modal */}
+      {/* Auth Modal */}
       <AuthModal
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         defaultMode={authMode}
       />
 
-      {/* Module 3 History Modal */}
+      {/* History Modal */}
       <HistoryList
         isOpen={isHistoryOpen}
         onClose={() => setIsHistoryOpen(false)}
       />
 
-      {/* Module 3 Session Summary Modal */}
+      {/* Session Summary Modal */}
       {summaryData && (
         <SessionSummary
           sessionData={summaryData}
@@ -494,36 +494,84 @@ export default function App() {
         />
       )}
 
-      {/* Top Sci-Fi Header */}
+      {/* Top Header & Navigation */}
       <header className="relative z-20 border-b border-cyan-500/15 bg-navy-950/60 backdrop-blur-xl sticky top-0 px-4 lg:px-8 py-3">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          {/* Logo & Tagline */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-violet-500 to-emerald-400 p-[1.5px] shadow-[0_0_15px_rgba(34,211,238,0.4)]">
-              <div className="w-full h-full bg-[#070b18] rounded-[10px] flex items-center justify-center">
-                <svg className="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                </svg>
+          {/* Logo & Navigation Links */}
+          <div className="flex items-center gap-6">
+            <NavLink to="/" className="flex items-center gap-3 group">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-violet-500 to-emerald-400 p-[1.5px] shadow-[0_0_15px_rgba(34,211,238,0.4)] group-hover:scale-105 transition-transform">
+                <div className="w-full h-full bg-[#070b18] rounded-[10px] flex items-center justify-center">
+                  <svg className="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                  </svg>
+                </div>
               </div>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-heading text-xl font-extrabold tracking-wider bg-gradient-to-r from-cyan-400 via-teal-300 to-violet-400 bg-clip-text text-transparent">
-                  FocusMate AI
-                </h1>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                  MODULE 3
-                </span>
-                {profile?.isCalibrated && (
-                  <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-                    CALIBRATED
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="font-heading text-lg font-extrabold tracking-wider bg-gradient-to-r from-cyan-400 via-teal-300 to-violet-400 bg-clip-text text-transparent">
+                    FocusMate AI
+                  </h1>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
+                    MODULE 4
                   </span>
-                )}
+                  {profile?.isCalibrated && (
+                    <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                      CALIBRATED
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-slate-400 hidden xl:block">
+                  Your AI study mate that keeps you awake and focused.
+                </p>
               </div>
-              <p className="text-xs text-slate-400 hidden sm:block">
-                Your AI study mate that keeps you awake and focused.
-              </p>
-            </div>
+            </NavLink>
+
+            {/* Desktop Navigation Links */}
+            <nav className="hidden md:flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) =>
+                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                    isActive
+                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                  }`
+                }
+              >
+                <span>🎥</span>
+                <span>লাইভ স্টাডি</span>
+              </NavLink>
+
+              <NavLink
+                to="/dashboard"
+                className={({ isActive }) =>
+                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                    isActive
+                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                  }`
+                }
+              >
+                <span>📊</span>
+                <span>ড্যাশবোর্ড</span>
+              </NavLink>
+
+              <NavLink
+                to="/report"
+                className={({ isActive }) =>
+                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                    isActive
+                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                  }`
+                }
+              >
+                <span>📑</span>
+                <span>সাপ্তাহিক রিপোর্ট</span>
+              </NavLink>
+            </nav>
           </div>
 
           {/* Right Badges & Controls */}
@@ -599,163 +647,136 @@ export default function App() {
         </div>
       </header>
 
-      {/* Main Study Cockpit */}
-      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto p-4 lg:p-8 flex flex-col gap-6">
-        {/* Draft Recovery Prompt */}
-        <DraftRecoveryPrompt
-          draftData={recoverableDraft}
-          onRecover={handleRecoverDraft}
-          onDiscard={discardDraft}
+      {/* Page Routing */}
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <LivePage
+              videoRef={videoRef}
+              canvasRef={canvasRef}
+              isCameraActive={isCameraActive}
+              onStartSession={handleStartSession}
+              onStopSession={handleStopSession}
+              resetSession={resetSession}
+              activeSubject={activeSubject}
+              setActiveSubject={setActiveSubject}
+              privacyMode={privacyMode}
+              setPrivacyMode={setPrivacyMode}
+              settings={settings}
+              handleUpdateSetting={handleUpdateSetting}
+              engineState={engineState}
+              profile={profile}
+              handleOpenCalibration={handleOpenCalibration}
+              setIsSettingsOpen={setIsSettingsOpen}
+              isModelLoading={isModelLoading}
+              isModelReady={isModelReady}
+              modelError={modelError}
+              delegateUsed={delegateUsed}
+              recoverableDraft={recoverableDraft}
+              handleRecoverDraft={handleRecoverDraft}
+              discardDraft={discardDraft}
+            />
+          }
         />
 
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="flex flex-col gap-6"
-        >
-          {/* Top Control Bar with Subject Picker */}
-          <motion.div variants={itemVariants}>
-            <ControlBar
-              isActive={isCameraActive}
-              onStart={handleStartSession}
-              onStop={handleStopSession}
-              activeSubject={activeSubject}
-              onSelectSubject={setActiveSubject}
-              privacyMode={privacyMode}
-              onTogglePrivacy={() => setPrivacyMode((prev) => !prev)}
-              readingMode={settings.readingMode}
-              onToggleReadingMode={() => {
-                const modes = ['auto', 'always', 'off'];
-                const nextIdx = (modes.indexOf(settings.readingMode) + 1) % modes.length;
-                handleUpdateSetting('readingMode', modes[nextIdx]);
-              }}
-              isReadingActive={engineState.isReadingMode}
-              isCalibrated={Boolean(profile && profile.isCalibrated)}
-              onOpenCalibration={handleOpenCalibration}
-              onOpenSettings={() => setIsSettingsOpen(true)}
-              onReset={resetSession}
-              isLoadingModel={isModelLoading}
-            />
-          </motion.div>
+        <Route
+          path="/dashboard"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <DashboardPage />
+            </Suspense>
+          }
+        />
 
-          {/* Model Loading / Error Notices */}
-          {isModelLoading && (
-            <motion.div
-              variants={itemVariants}
-              className="p-3 rounded-xl bg-cyan-950/40 border border-cyan-500/30 text-xs font-mono text-cyan-300 flex items-center justify-between"
-            >
-              <div className="flex items-center gap-2">
-                <svg className="w-4 h-4 animate-spin text-cyan-400" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-                <span>Initializing MediaPipe FaceLandmarker Neural Network (WebAssembly)...</span>
-              </div>
-              <span className="text-slate-400">float16 model</span>
-            </motion.div>
-          )}
+        <Route
+          path="/sessions/:id"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <SessionDetailPage />
+            </Suspense>
+          }
+        />
 
-          {modelError && (
-            <motion.div
-              variants={itemVariants}
-              className="p-3.5 rounded-xl bg-rose-950/60 border border-rose-500/50 text-xs font-mono text-rose-300 flex items-center gap-2"
-            >
-              <svg className="w-4 h-4 text-rose-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-              </svg>
-              <span>Vision Model Notice: {modelError}</span>
-            </motion.div>
-          )}
+        <Route
+          path="/dashboard/session/:id"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <SessionDetailPage />
+            </Suspense>
+          }
+        />
 
-          {/* Central Workspace: Responsive Layout */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Column: Camera HUD (5 cols on large screens) */}
-            <motion.div variants={itemVariants} className="lg:col-span-5 flex flex-col gap-4">
-              <CameraHUD
-                videoRef={videoRef}
-                canvasRef={canvasRef}
-                isActive={isCameraActive}
-                isModelReady={isModelReady}
-                faceFound={engineState.faceFound}
-                isLowLight={engineState.isLowLight}
-                privacyMode={privacyMode}
-                smoothedEAR={engineState.smoothedEAR}
-                smoothedYaw={engineState.relativeYaw ?? engineState.smoothedYaw}
-                smoothedPitch={engineState.relativePitch ?? engineState.smoothedPitch}
-                isReadingMode={engineState.isReadingMode}
-                relativePitch={engineState.relativePitch ?? engineState.smoothedPitch}
-                mar={engineState.mar}
-                gaze={{
-                  horizontal: engineState.gazeH,
-                  vertical: engineState.gazeV,
-                  isLookingAtScreen: engineState.isGazeOnScreen,
-                }}
-                isYawning={engineState.isYawning}
-              />
+        <Route
+          path="/report"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <WeeklyReportPage />
+            </Suspense>
+          }
+        />
 
-              {/* Hardware Acceleration & Pipeline Status Info */}
-              <div className="cyber-glass rounded-xl p-3 border border-cyan-500/15 flex items-center justify-between text-xs font-mono text-slate-400">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                  ACCELERATION: <strong className="text-cyan-300">{delegateUsed || 'DETECTING'}</strong>
-                </span>
-                <span>468 NODES • 10 FPS REACT LOOP</span>
-              </div>
-            </motion.div>
-
-            {/* Right Column: Status Orb & Real-time Metrics (7 cols on large screens) */}
-            <motion.div variants={itemVariants} className="lg:col-span-7 flex flex-col gap-6">
-              {/* Cognitive Status Orb */}
-              <StatusOrb
-                state={engineState.state}
-                isActive={isCameraActive}
-                reasons={engineState.reasons}
-                fatigueLevel={engineState.fatigueLevel}
-              />
-
-              {/* Telemetry Metric Cards */}
-              <MetricsGrid
-                focusScore={engineState.focusScore}
-                focusStreak={engineState.focusStreak}
-                bestFocusStreak={engineState.bestFocusStreak}
-                blinkCount={engineState.blinkCount}
-                blinkRate={engineState.blinkRatePerMin}
-                avgBlinkDurationMs={(engineState.avgBlinkDurationS || 0) * 1000}
-                smoothedEAR={engineState.smoothedEAR}
-                earThreshold={engineState.earThreshold}
-                smoothedYaw={engineState.relativeYaw ?? engineState.smoothedYaw}
-                smoothedPitch={engineState.relativePitch ?? engineState.smoothedPitch}
-                timeline={engineState.timeline}
-                totalActiveTime={engineState.totalActiveTime}
-                perclos={engineState.perclos}
-                microsleepDetected={engineState.isMicrosleep}
-                yawnCount10m={engineState.sessionYawnCount}
-                isYawning={engineState.isYawning}
-                mar={engineState.mar}
-                gaze={{
-                  horizontal: engineState.gazeH,
-                  vertical: engineState.gazeV,
-                  isLookingAtScreen: engineState.isGazeOnScreen,
-                  isDistracted: engineState.isGazeDistracted,
-                }}
-                isReadingMode={engineState.isReadingMode}
-              />
-            </motion.div>
-          </div>
-        </motion.div>
-      </main>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
 
       {/* Cyber Footer */}
       <footer className="relative z-20 border-t border-cyan-500/10 py-4 px-6 text-center text-xs font-mono text-slate-400 bg-navy-950/40 backdrop-blur-md">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>FocusMate AI • Module 3 Production Build</span>
+          <span>FocusMate AI • Module 4 Production Build</span>
           <span className="text-cyan-400/80">
             Privacy Guaranteed: Zero video or biometric data transmitted to servers
           </span>
           <span>Port 5173 (Vite) ↔ Port 8000 (Django)</span>
         </div>
       </footer>
+
+      {/* Mobile Bottom Tab Bar (fixed bottom for screens < 768px) */}
+      <div className="bottom-tabs fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 md:hidden py-2 px-6 flex items-center justify-around shadow-2xl">
+        <NavLink
+          to="/"
+          end
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+            }`
+          }
+        >
+          <span className="text-base">🎥</span>
+          <span>লাইভ</span>
+        </NavLink>
+
+        <NavLink
+          to="/dashboard"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+            }`
+          }
+        >
+          <span className="text-base">📊</span>
+          <span>ড্যাশবোর্ড</span>
+        </NavLink>
+
+        <NavLink
+          to="/report"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+            }`
+          }
+        >
+          <span className="text-base">📑</span>
+          <span>রিপোর্ট</span>
+        </NavLink>
+      </div>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppContent />
+    </BrowserRouter>
   );
 }
