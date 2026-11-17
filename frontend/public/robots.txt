@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /privacy
+Allow: /terms
+Allow: /safety
+Allow: /about
+Allow: /contact
+Allow: /open-source
+
+# Protect private student cockpit and API endpoints from crawling
+Disallow: /app/
+Disallow: /app/*
+Disallow: /api/
+Disallow: /api/*
+
+Sitemap: https://focusmate.ai/sitemap.xml

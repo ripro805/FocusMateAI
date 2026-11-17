@@ -2,12 +2,16 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import * as authApi from '../api/auth.js';
+import DeviceSessionsModal from './DeviceSessionsModal.jsx';
+import FeedbackModal from './FeedbackModal.jsx';
 
 export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
   const { user, isAuthenticated, logout, updateUserProfile } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
 
   // Sub-modal states
+  const [showDeviceSessions, setShowDeviceSessions] = useState(false);
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -146,6 +150,28 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
               >
                 <span>📚</span>
                 <span>স্টাডি সেশন হিস্ট্রি</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  setShowDeviceSessions(true);
+                }}
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+              >
+                <span>💻</span>
+                <span>সক্রিয় ডিভাইসসমূহ (Sessions)</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  setShowFeedbackModal(true);
+                }}
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+              >
+                <span>💬</span>
+                <span>ফিডব্যাক বা মতামত</span>
               </button>
 
               <button
@@ -332,6 +358,17 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
           </div>
         </div>
       )}
+      {/* Device Sessions Modal */}
+      <DeviceSessionsModal
+        isOpen={showDeviceSessions}
+        onClose={() => setShowDeviceSessions(false)}
+      />
+
+      {/* Feedback Modal */}
+      <FeedbackModal
+        isOpen={showFeedbackModal}
+        onClose={() => setShowFeedbackModal(false)}
+      />
     </div>
   );
 }

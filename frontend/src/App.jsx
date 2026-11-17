@@ -61,13 +61,28 @@ import { useT } from './i18n/I18nContext';
 
 // Page Components
 import LivePage from './pages/LivePage';
+import LandingPage from './pages/LandingPage';
+import EmailVerificationBanner from './components/EmailVerificationBanner';
 
-// Lazy Loaded Analytics & Gamification Pages (Code-splitting keeps initial live vision bundle small)
+// Lazy Loaded Pages
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const SessionDetailPage = lazy(() => import('./pages/SessionDetailPage'));
 const WeeklyReportPage = lazy(() => import('./pages/WeeklyReportPage'));
 const AchievementsPage = lazy(() => import('./pages/AchievementsPage'));
 const CoachPage = lazy(() => import('./pages/CoachPage'));
+
+// Legal & Transparency Pages
+const PrivacyPage = lazy(() => import('./pages/legal/PrivacyPage'));
+const TermsPage = lazy(() => import('./pages/legal/TermsPage'));
+const SafetyPage = lazy(() => import('./pages/legal/SafetyPage'));
+const AboutPage = lazy(() => import('./pages/legal/AboutPage'));
+const ContactPage = lazy(() => import('./pages/legal/ContactPage'));
+const OpenSourceCreditsPage = lazy(() => import('./pages/legal/OpenSourceCreditsPage'));
+
+// Auth Lifecycle Pages
+const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage'));
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage'));
 
 function PageLoadingFallback() {
   return (
@@ -92,6 +107,8 @@ function AppContent() {
   const lowPower = useLowPowerMode();
   const isParent = user?.profile?.role === 'parent';
   const { predictions } = useCoachPredictions(isAuthenticated && !isParent);
+
+  const isAppRoute = location.pathname.startsWith('/app');
 
   // Local Settings & State
   const [settings, setSettings] = useState(() => loadSettings());
@@ -141,6 +158,13 @@ function AppContent() {
     error: cameraError,
     clearError: clearCameraError,
   } = useCamera();
+
+  // Turn off camera when navigating away from app cockpit
+  useEffect(() => {
+    if (!isAppRoute && isCameraActive) {
+      stopCamera();
+    }
+  }, [isAppRoute, isCameraActive, stopCamera]);
 
   // 2. MediaPipe Vision Landmarker Hook
   const {
@@ -492,7 +516,13 @@ function AppContent() {
       <BackgroundFX state={isCameraActive ? engineState.state : ATTENTION_STATES.IDLE} />
 
       {/* Multi-Level Alert Overlay */}
-      <AlertOverlay alert={activeAlert} onDismiss={dismissAlert} />
+      <AlertOverlay
+        alert={activeAlert}
+        onDismiss={dismissAlert}
+        metrics={engineState}
+        sensitivity={settings.sensitivity}
+        readingMode={settings.readingMode}
+      />
 
       {/* Toast Notification */}
       <AnimatePresence>
@@ -626,194 +656,257 @@ function AppContent() {
         language={settings.language || 'bn'}
       />
 
-      {/* Top Header & Navigation */}
-      <header className="relative z-20 border-b border-cyan-500/15 bg-navy-950/60 backdrop-blur-xl sticky top-0 px-4 lg:px-8 py-3">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-          {/* Logo & Navigation Links */}
-          <div className="flex items-center gap-6">
-            <NavLink to="/" className="flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-violet-500 to-emerald-400 p-[1.5px] shadow-[0_0_15px_rgba(34,211,238,0.4)] group-hover:scale-105 transition-transform">
-                <div className="w-full h-full bg-[#070b18] rounded-[10px] flex items-center justify-center">
-                  <svg className="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+      {/* Top Header & Navigation - Only on App Cockpit Routes */}
+      {isAppRoute && (
+        <>
+          <header className="relative z-20 border-b border-cyan-500/15 bg-navy-950/60 backdrop-blur-xl sticky top-0 px-4 lg:px-8 py-3">
+            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+              {/* Logo & Navigation Links */}
+              <div className="flex items-center gap-6">
+                <NavLink to="/" className="flex items-center gap-3 group" title="Return to Landing Page">
+                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-violet-500 to-emerald-400 p-[1.5px] shadow-[0_0_15px_rgba(34,211,238,0.4)] group-hover:scale-105 transition-transform">
+                    <div className="w-full h-full bg-[#070b18] rounded-[10px] flex items-center justify-center">
+                      <svg className="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+                      </svg>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h1 className="font-heading text-lg font-extrabold tracking-wider bg-gradient-to-r from-cyan-400 via-teal-300 to-violet-400 bg-clip-text text-transparent">
+                        FocusMate AI
+                      </h1>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
+                        COCKPIT
+                      </span>
+                      {profile?.isCalibrated && (
+                        <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
+                          CALIBRATED
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-400 hidden xl:block">
+                      Your AI study mate that keeps you awake and focused.
+                    </p>
+                  </div>
+                </NavLink>
+
+                {/* Desktop Navigation Links */}
+                <nav className="hidden md:flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+                  <NavLink
+                    to="/app"
+                    end
+                    className={({ isActive }) =>
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                        isActive
+                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      }`
+                    }
+                  >
+                    <span>🎥</span>
+                    <span>লাইভ স্টাডি</span>
+                  </NavLink>
+
+                  <NavLink
+                    to="/app/dashboard"
+                    className={({ isActive }) =>
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                        isActive
+                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      }`
+                    }
+                  >
+                    <span>📊</span>
+                    <span>ড্যাশবোর্ড</span>
+                  </NavLink>
+
+                  <NavLink
+                    to="/app/achievements"
+                    className={({ isActive }) =>
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                        isActive
+                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      }`
+                    }
+                  >
+                    <span>🏆</span>
+                    <span>অর্জন ও স্তর</span>
+                  </NavLink>
+
+                  <NavLink
+                    to="/app/report"
+                    className={({ isActive }) =>
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                        isActive
+                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      }`
+                    }
+                  >
+                    <span>📑</span>
+                    <span>সাপ্তাহিক রিপোর্ট</span>
+                  </NavLink>
+
+                  <NavLink
+                    to="/app/coach"
+                    className={({ isActive }) =>
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                        isActive
+                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      }`
+                    }
+                  >
+                    <span>🧠</span>
+                    <span>{t('nav.coach')}</span>
+                  </NavLink>
+                </nav>
+              </div>
+
+              {/* Right Badges & Controls */}
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <XPBar stats={gamification.stats} showStreak={settings.showStreakOnHeader !== false} />
+
+                <SyncBadge
+                  onOpenAuth={() => {
+                    setAuthMode('login');
+                    setIsAuthOpen(true);
+                  }}
+                />
+
+                <AccountMenu
+                  onOpenAuth={(m) => {
+                    setAuthMode(m);
+                    setIsAuthOpen(true);
+                  }}
+                  onOpenHistory={() => setIsHistoryOpen(true)}
+                />
+
+                <div
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border ${
+                    backendStatus.connected
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                  }`}
+                  title={
+                    backendStatus.connected
+                      ? 'Backend health endpoint active at /api/health/'
+                      : `Backend offline (${backendStatus.error || 'Cannot reach http://localhost:8000'})`
+                  }
+                >
+                  <span
+                    className={`w-2 h-2 rounded-full ${
+                      backendStatus.connected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'
+                    }`}
+                  />
+                  <span className="hidden sm:inline">{backendStatus.connected ? 'Backend OK' : 'Offline'}</span>
+                </div>
+
+                <button
+                  onClick={() => setIsSettingsOpen(true)}
+                  className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition"
+                  title="System Settings"
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                   </svg>
-                </div>
+                </button>
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h1 className="font-heading text-lg font-extrabold tracking-wider bg-gradient-to-r from-cyan-400 via-teal-300 to-violet-400 bg-clip-text text-transparent">
-                    FocusMate AI
-                  </h1>
-                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                    MODULE 5
-                  </span>
-                  {profile?.isCalibrated && (
-                    <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-                      CALIBRATED
-                    </span>
-                  )}
-                </div>
-                <p className="text-xs text-slate-400 hidden xl:block">
-                  Your AI study mate that keeps you awake and focused.
-                </p>
-              </div>
-            </NavLink>
-
-            {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
-              <NavLink
-                to="/"
-                end
-                className={({ isActive }) =>
-                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                    isActive
-                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                  }`
-                }
-              >
-                <span>🎥</span>
-                <span>লাইভ স্টাডি</span>
-              </NavLink>
-
-              <NavLink
-                to="/dashboard"
-                className={({ isActive }) =>
-                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                    isActive
-                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                  }`
-                }
-              >
-                <span>📊</span>
-                <span>ড্যাশবোর্ড</span>
-              </NavLink>
-
-              <NavLink
-                to="/achievements"
-                className={({ isActive }) =>
-                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                    isActive
-                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                  }`
-                }
-              >
-                <span>🏆</span>
-                <span>অর্জন ও স্তর</span>
-              </NavLink>
-
-              <NavLink
-                to="/report"
-                className={({ isActive }) =>
-                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                    isActive
-                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                  }`
-                }
-              >
-                <span>📑</span>
-                <span>সাপ্তাহিক রিপোর্ট</span>
-              </NavLink>
-
-              <NavLink
-                to="/coach"
-                className={({ isActive }) =>
-                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                    isActive
-                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                  }`
-                }
-              >
-                <span>🧠</span>
-                <span>{t('nav.coach')}</span>
-              </NavLink>
-            </nav>
-          </div>
-
-          {/* Right Badges & Controls */}
-          <div className="flex items-center gap-2.5 flex-wrap">
-            {/* XP Navbar Badge */}
-            <XPBar stats={gamification.stats} showStreak={settings.showStreakOnHeader !== false} />
-
-            {/* Sync Badge */}
-            <SyncBadge
-              onOpenAuth={() => {
-                setAuthMode('login');
-                setIsAuthOpen(true);
-              }}
-            />
-
-            {/* Account Menu */}
-            <AccountMenu
-              onOpenAuth={(mode) => {
-                setAuthMode(mode || 'login');
-                setIsAuthOpen(true);
-              }}
-              onOpenHistory={() => setIsHistoryOpen(true)}
-            />
-
-            {/* Debug Panel Toggle Pill */}
-            <button
-              onClick={() => setIsDebugOpen((prev) => !prev)}
-              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700 hover:border-cyan-500/40 text-[11px] font-mono text-slate-400 hover:text-cyan-300 transition"
-              title="Toggle Live Telemetry Debug Panel (or press 'D')"
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
-              <span>DEBUG [D]</span>
-            </button>
-
-            {/* Privacy Guarantee Pill */}
-            <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-mono text-emerald-300">
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-              </svg>
-              <span>100% On-Device AI</span>
             </div>
+          </header>
 
-            {/* Backend Connectivity Badge */}
-            <div
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border backdrop-blur-md transition-all ${
-                backendStatus.connected
-                  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                  : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-              }`}
-              title={
-                backendStatus.connected
-                  ? 'Backend health endpoint active at /api/health/'
-                  : `Backend offline (${backendStatus.error || 'Cannot reach http://localhost:8000'})`
-              }
-            >
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  backendStatus.connected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'
-                }`}
-              />
-              <span className="hidden sm:inline">{backendStatus.connected ? 'Backend OK' : 'Offline'}</span>
-            </div>
-
-            {/* Settings Gear Pill */}
-            <button
-              onClick={() => setIsSettingsOpen(true)}
-              className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition"
-              title="System Settings"
-            >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </button>
-          </div>
-        </div>
-      </header>
+          <EmailVerificationBanner />
+        </>
+      )}
 
       {/* Page Routing */}
       <Routes>
+        {/* Public Landing & Marketing */}
+        <Route path="/" element={<LandingPage />} />
+
+        {/* Public Legal & Transparency Pages */}
         <Route
-          path="/"
+          path="/privacy"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <PrivacyPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/terms"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <TermsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/safety"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <SafetyPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/about"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <AboutPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/contact"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <ContactPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/open-source"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <OpenSourceCreditsPage />
+            </Suspense>
+          }
+        />
+
+        {/* Auth Verification & Reset Pages */}
+        <Route
+          path="/verify-email"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <VerifyEmailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <ForgotPasswordPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/reset-password"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <ResetPasswordPage />
+            </Suspense>
+          }
+        />
+
+        {/* App Cockpit Routes */}
+        <Route
+          path="/app"
           element={
             <LivePage
               videoRef={videoRef}
@@ -858,7 +951,7 @@ function AppContent() {
         />
 
         <Route
-          path="/dashboard"
+          path="/app/dashboard"
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <DashboardPage />
@@ -867,7 +960,7 @@ function AppContent() {
         />
 
         <Route
-          path="/achievements"
+          path="/app/achievements"
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <AchievementsPage />
@@ -876,7 +969,7 @@ function AppContent() {
         />
 
         <Route
-          path="/sessions/:id"
+          path="/app/sessions/:id"
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <SessionDetailPage />
@@ -885,7 +978,7 @@ function AppContent() {
         />
 
         <Route
-          path="/dashboard/session/:id"
+          path="/app/dashboard/session/:id"
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <SessionDetailPage />
@@ -894,7 +987,7 @@ function AppContent() {
         />
 
         <Route
-          path="/report"
+          path="/app/report"
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <WeeklyReportPage />
@@ -903,7 +996,7 @@ function AppContent() {
         />
 
         <Route
-          path="/coach"
+          path="/app/coach"
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <CoachPage />
@@ -911,84 +1004,95 @@ function AppContent() {
           }
         />
 
+        {/* Legacy redirects */}
+        <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
+        <Route path="/achievements" element={<Navigate to="/app/achievements" replace />} />
+        <Route path="/report" element={<Navigate to="/app/report" replace />} />
+        <Route path="/coach" element={<Navigate to="/app/coach" replace />} />
+        <Route path="/sessions/:id" element={<Navigate to="/app/dashboard" replace />} />
+
+        {/* 404 Wildcard */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
-      {/* Cyber Footer */}
-      <footer className="relative z-20 border-t border-cyan-500/10 py-4 px-6 text-center text-xs font-mono text-slate-400 bg-navy-950/40 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>FocusMate AI • Module 5 Production Build</span>
-          <span className="text-cyan-400/80">
-            Privacy Guaranteed: Zero video or biometric data transmitted to servers
-          </span>
-          <span>Port 5173 (Vite) ↔ Port 8000 (Django)</span>
+      {/* Cyber Footer - Only on App Cockpit Routes */}
+      {isAppRoute && (
+        <footer className="relative z-20 border-t border-cyan-500/10 py-4 px-6 text-center text-xs font-mono text-slate-400 bg-navy-950/40 backdrop-blur-md">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>FocusMate AI • Module 8 Production Ready</span>
+            <span className="text-cyan-400/80">
+              Privacy Guaranteed: Zero video or biometric data transmitted to servers
+            </span>
+            <span>Port 5173 (Vite) ↔ Port 8000 (Django)</span>
+          </div>
+        </footer>
+      )}
+
+      {/* Mobile Bottom Tab Bar (fixed bottom for screens < 768px, only on App Cockpit) */}
+      {isAppRoute && (
+        <div className="bottom-tabs fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 md:hidden py-2 px-6 flex items-center justify-around shadow-2xl">
+          <NavLink
+            to="/app"
+            end
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              }`
+            }
+          >
+            <span className="text-base">🎥</span>
+            <span>লাইভ</span>
+          </NavLink>
+
+          <NavLink
+            to="/app/dashboard"
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              }`
+            }
+          >
+            <span className="text-base">📊</span>
+            <span>ড্যাশবোর্ড</span>
+          </NavLink>
+
+          <NavLink
+            to="/app/achievements"
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              }`
+            }
+          >
+            <span className="text-base">🏆</span>
+            <span>অর্জন</span>
+          </NavLink>
+
+          <NavLink
+            to="/app/report"
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              }`
+            }
+          >
+            <span className="text-base">📑</span>
+            <span>রিপোর্ট</span>
+          </NavLink>
+
+          <NavLink
+            to="/app/coach"
+            className={({ isActive }) =>
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              }`
+            }
+          >
+            <span className="text-base">🧠</span>
+            <span>{t('nav.coach')}</span>
+          </NavLink>
         </div>
-      </footer>
-
-      {/* Mobile Bottom Tab Bar (fixed bottom for screens < 768px) */}
-      <div className="bottom-tabs fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 md:hidden py-2 px-6 flex items-center justify-around shadow-2xl">
-        <NavLink
-          to="/"
-          end
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-            }`
-          }
-        >
-          <span className="text-base">🎥</span>
-          <span>লাইভ</span>
-        </NavLink>
-
-        <NavLink
-          to="/dashboard"
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-            }`
-          }
-        >
-          <span className="text-base">📊</span>
-          <span>ড্যাশবোর্ড</span>
-        </NavLink>
-
-        <NavLink
-          to="/achievements"
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-            }`
-          }
-        >
-          <span className="text-base">🏆</span>
-          <span>অর্জন</span>
-        </NavLink>
-
-        <NavLink
-          to="/report"
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-            }`
-          }
-        >
-          <span className="text-base">📑</span>
-          <span>রিপোর্ট</span>
-        </NavLink>
-
-        <NavLink
-          to="/coach"
-          className={({ isActive }) =>
-            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-            }`
-          }
-        >
-          <span className="text-base">🧠</span>
-          <span>{t('nav.coach')}</span>
-        </NavLink>
-      </div>
-
+      )}
       {/* PWA Manager (Update deferral during active study & Install prompt) */}
       <PwaManager isSessionActive={isCameraActive} />
     </div>

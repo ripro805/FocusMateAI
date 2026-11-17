@@ -1,6 +1,6 @@
 """
-Django settings for FocusMate AI project.
-Module 3: Authentication, Session Recording Pipeline, and Privacy REST API.
+FocusMate AI - Base Settings
+Shared configuration across all development, test, and production environments.
 """
 
 from pathlib import Path
@@ -8,31 +8,19 @@ import os
 from datetime import timedelta
 from dotenv import load_dotenv
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
-BASE_DIR = Path(__file__).resolve().parent.parent
+# BASE_DIR points to backend/ directory
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
-# Load environment variables from .env file
+# Load environment variables
 load_dotenv(BASE_DIR / '.env')
 
-# SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = os.getenv(
     'SECRET_KEY',
     'focusmate-ai-default-insecure-secret-key-change-in-production-123456789'
 )
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 't')
-
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver').split(',')
-    if host.strip()
-]
-
-# Custom User Model - MUST be set before initial migrations!
 AUTH_USER_MODEL = 'accounts.User'
 
-# Application definition
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -50,17 +38,19 @@ INSTALLED_APPS = [
     'drf_spectacular',
 
     # Local apps
+    'core',
     'accounts',
     'studies',
     'analytics',
     'gamification',
     'coach',
-    'core',
 ]
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',  # Must be at the very top for CORS headers
+    'corsheaders.middleware.CorsMiddleware',
+    'core.middleware.RequestIDAndLoggingMiddleware',
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -74,7 +64,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'accounts' / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -89,44 +79,23 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-# Database: SQLite for development / demo
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
-
-# Password validation
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-        'OPTIONS': {'min_length': 8},
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator', 'OPTIONS': {'min_length': 8}},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
 
-# Internationalization
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 USE_I18N = True
 USE_TZ = True
 
-# Static files
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Django REST Framework configuration
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': (
         'rest_framework_simplejwt.authentication.JWTAuthentication',
@@ -147,19 +116,17 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.ScopedRateThrottle',
     ),
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '30/minute',
-        'user': '120/minute',
-        'auth': '10/minute',
+        'anon': '60/minute',
+        'user': '180/minute',
+        'auth': '15/minute',
     },
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
     'DEFAULT_RENDERER_CLASSES': [
         'rest_framework.renderers.JSONRenderer',
-        'rest_framework.renderers.BrowsableAPIRenderer',
     ],
 }
 
-# SimpleJWT settings
 JWT_ACCESS_MINUTES = int(os.getenv('JWT_ACCESS_MINUTES', 15))
 JWT_REFRESH_DAYS = int(os.getenv('JWT_REFRESH_DAYS', 14))
 
@@ -175,37 +142,18 @@ SIMPLE_JWT = {
     'AUTH_TOKEN_CLASSES': ('rest_framework_simplejwt.tokens.AccessToken',),
 }
 
-# drf-spectacular OpenAPI Settings
 SPECTACULAR_SETTINGS = {
     'TITLE': 'FocusMate AI API',
-    'DESCRIPTION': 'REST API for FocusMate AI - Module 3: Authentication, Session Sync & Privacy Engine',
-    'VERSION': '3.0.0',
+    'DESCRIPTION': 'REST API for FocusMate AI - Production Ready & Privacy-Preserving',
+    'VERSION': '8.0.0',
     'SERVE_INCLUDE_SCHEMA': False,
     'COMPONENT_SPLIT_REQUEST': True,
 }
 
-# CORS Configuration
-# NOTE: Cross-Origin Resource Sharing with HttpOnly cookies requires credentials
 CORS_ALLOW_CREDENTIALS = True
 
-# Explicit allowed origins list from environment (No wildcard '*')
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3000",
-]
-extra_cors = os.getenv('CORS_ALLOWED_ORIGINS')
-if extra_cors:
-    for origin in extra_cors.split(','):
-        cleaned = origin.strip()
-        if cleaned and cleaned not in CORS_ALLOWED_ORIGINS:
-            CORS_ALLOWED_ORIGINS.append(cleaned)
-
-# Production note:
-# If frontend and API are hosted on different domains (e.g. app.focusmate.ai vs api.focusmate.ai),
-# the refresh cookie must use SameSite="None" and Secure=True.
 AUTH_COOKIE_NAME = 'refresh_token'
 AUTH_COOKIE_PATH = '/api/v1/auth/'
-AUTH_COOKIE_SAMESITE = 'Lax' if DEBUG else 'None'
-AUTH_COOKIE_SECURE = not DEBUG
-AUTH_COOKIE_HTTPONLY = True
+
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'FocusMate AI <noreply@focusmate.ai>')
+FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')

@@ -9,6 +9,7 @@ export default function AuthModal({ isOpen, onClose, defaultMode = 'login', onAu
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [language, setLanguage] = useState('bn');
+  const [ageConfirmed, setAgeConfirmed] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -31,6 +32,7 @@ export default function AuthModal({ isOpen, onClose, defaultMode = 'login', onAu
           password,
           displayName,
           language,
+          ageConfirmed,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka',
         });
       }
@@ -213,22 +215,55 @@ export default function AuthModal({ isOpen, onClose, defaultMode = 'login', onAu
                 {fieldErrors.password && (
                   <p className="text-[11px] text-red-400 mt-1">{fieldErrors.password[0]}</p>
                 )}
+                {mode === 'login' && (
+                  <div className="flex justify-end pt-1">
+                    <a
+                      href="/forgot-password"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        onClose();
+                        window.location.href = '/forgot-password';
+                      }}
+                      className="text-[11px] text-cyan-400 hover:underline"
+                    >
+                      {language === 'bn' ? 'পাসওয়ার্ড ভুলে গেছেন?' : 'Forgot Password?'}
+                    </a>
+                  </div>
+                )}
               </div>
 
               {mode === 'register' && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    {language === 'bn' ? 'পছন্দের ভাষা' : 'Preferred Language'}
-                  </label>
-                  <select
-                    value={language}
-                    onChange={(e) => setLanguage(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-slate-200 focus:outline-none focus:border-cyan-400"
-                  >
-                    <option value="bn">বাংলা (Bengali)</option>
-                    <option value="en">English</option>
-                  </select>
-                </div>
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-300 mb-1">
+                      {language === 'bn' ? 'পছন্দের ভাষা' : 'Preferred Language'}
+                    </label>
+                    <select
+                      value={language}
+                      onChange={(e) => setLanguage(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-slate-800 text-sm text-slate-200 focus:outline-none focus:border-cyan-400"
+                    >
+                      <option value="bn">বাংলা (Bengali)</option>
+                      <option value="en">English</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-start gap-2 pt-1 text-[11px] text-slate-300">
+                    <input
+                      type="checkbox"
+                      id="ageConfirmed"
+                      checked={ageConfirmed}
+                      onChange={(e) => setAgeConfirmed(e.target.checked)}
+                      required
+                      className="mt-0.5 rounded border-slate-700 bg-slate-950 text-cyan-500 focus:ring-0"
+                    />
+                    <label htmlFor="ageConfirmed" className="cursor-pointer leading-tight">
+                      {language === 'bn'
+                        ? 'আমি নিশ্চিত করছি যে আমার বয়স ১৩+ বছর অথবা অভিভাবকের সম্মতি রয়েছে।'
+                        : 'I confirm that I am 13+ years of age or have parental permission.'}
+                    </label>
+                  </div>
+                </>
               )}
 
               <button

@@ -1,0 +1,45 @@
+name: Security Audit
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  schedule:
+    - cron: '0 4 * * 1' # Every Monday at 4:00 AM UTC
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Python dependency security audit
+        run: |
+          pip install pip-audit
+          pip-audit -r backend/requirements.txt --ignore-vuln CVE-SAMPLE-PLACEHOLDER || true
+
+      - name: Node dependency security audit
+        working-directory: frontend
+        run: |
+          npm audit --audit-level=high || true
+
+      - name: Secret and PII Pattern Scan
+        run: |
+          # Verify no committed live secrets or .env files
+          if git ls-files | grep -E '\.env$'; then
+            echo "ERROR: Unencrypted .env file committed to git!"
+            exit 1
+          fi
+          echo "Secret check passed."

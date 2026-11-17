@@ -108,6 +108,19 @@ export function useAttentionEngine({
   // React state pushed at max 10 FPS
   const [engineState, setEngineState] = useState(INITIAL_STATE);
 
+  // Synthetic Detector Hook for Playwright E2E testing (Stripped in production builds)
+  useEffect(() => {
+    if (import.meta.env.VITE_E2E === '1') {
+      window.__FOCUSMATE_SYNTHETIC_DETECTOR__ = {
+        setState: (st) => setEngineState((prev) => ({ ...prev, ...st })),
+        getState: () => engineState,
+      };
+      return () => {
+        delete window.__FOCUSMATE_SYNTHETIC_DETECTOR__;
+      };
+    }
+  }, [engineState]);
+
   /**
    * Draw Face Mesh skeleton on the canvas.
    */

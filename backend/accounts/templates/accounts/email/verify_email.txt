@@ -1,0 +1,12 @@
+FocusMate AI — Verify Your Email / ইমেইল ভেরিফাই করুন
+
+হ্যালো / Hello {{ display_name|default:"Student" }},
+
+FocusMate AI-তে আপনাকে স্বাগতম। আপনার অ্যাকাউন্ট নিরাপদ রাখতে নিচের লিঙ্কে ক্লিক করে ইমেইল ভেরিফাই করুন:
+Welcome to FocusMate AI. Please visit the link below to verify your email address:
+
+{{ verify_url }}
+
+এই লিঙ্কটি ২৪ ঘণ্টা পর্যন্ত কার্যকর থাকবে। (This link expires in 24 hours).
+
+FocusMate AI — Your private AI study companion. We never record or transmit video.

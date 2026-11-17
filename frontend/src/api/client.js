@@ -75,6 +75,7 @@ export async function refreshAccessToken() {
         headers: {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
+          'X-FocusMate-Client': 'web',
         },
         credentials: 'include', // sends refresh_token cookie
       });
@@ -123,6 +124,9 @@ export async function apiFetch(endpoint, options = {}) {
   const headers = new Headers(fetchOptions.headers || {});
   if (!headers.has('Accept')) {
     headers.set('Accept', 'application/json');
+  }
+  if (!headers.has('X-FocusMate-Client')) {
+    headers.set('X-FocusMate-Client', 'web');
   }
 
   // Attach in-memory access token if present

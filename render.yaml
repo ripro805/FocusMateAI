@@ -1,0 +1,48 @@
+services:
+  # FocusMate AI Backend Web Service (Django / Gunicorn)
+  - type: web
+    name: focusmate-backend
+    env: python
+    region: singapore
+    plan: starter
+    buildCommand: "pip install -r backend/requirements.txt && python backend/manage.py collectstatic --noinput && python backend/manage.py migrate --noinput"
+    startCommand: "cd backend && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 3"
+    healthCheckPath: /api/health/
+    autoDeploy: true
+    envVars:
+      - key: DJANGO_ENV
+        value: prod
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: focusmate-postgres
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: redis
+          name: focusmate-redis
+          property: connectionString
+      - key: ALLOWED_HOSTS
+        value: focusmate-backend.onrender.com,api.focusmate.ai
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://focusmate.ai,https://app.focusmate.ai
+      - key: SECURE_SSL_REDIRECT
+        value: "true"
+
+  # Redis for token blacklisting & session caching
+  - type: redis
+    name: focusmate-redis
+    region: singapore
+    plan: starter
+    ipAllowList: []
+
+databases:
+  # PostgreSQL Database
+  - name: focusmate-postgres
+    region: singapore
+    plan: starter
+    databaseName: focusmate
+    user: focusmate_user

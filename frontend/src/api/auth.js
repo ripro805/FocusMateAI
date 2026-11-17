@@ -102,9 +102,93 @@ export async function exportData() {
 
 export async function deleteAccount({ password, confirmation }) {
   const res = await apiFetch('/api/v1/me/delete/', {
-    method: 'POST',
-    body: { password, confirmation },
+    method: 'DELETE',
+    body: { current_password: password },
   });
   clearAccessToken();
   return res;
+}
+
+export async function verifyEmail({ uid, token }) {
+  return await apiFetch('/api/v1/auth/verify-email/', {
+    method: 'POST',
+    body: { uid, token },
+    skipAuth: true,
+  });
+}
+
+export async function resendVerification(email = null) {
+  return await apiFetch('/api/v1/auth/resend-verification/', {
+    method: 'POST',
+    body: email ? { email } : {},
+    skipAuth: !email,
+  });
+}
+
+export async function requestPasswordReset(email) {
+  return await apiFetch('/api/v1/auth/password-reset/', {
+    method: 'POST',
+    body: { email },
+    skipAuth: true,
+  });
+}
+
+export async function confirmPasswordReset({ uid, token, newPassword }) {
+  return await apiFetch('/api/v1/auth/password-reset-confirm/', {
+    method: 'POST',
+    body: { uid, token, new_password: newPassword },
+    skipAuth: true,
+  });
+}
+
+export async function getDeviceSessions() {
+  return await apiFetch('/api/v1/auth/sessions/');
+}
+
+export async function revokeDeviceSession(sessionId) {
+  return await apiFetch(`/api/v1/auth/sessions/${sessionId}/`, {
+    method: 'DELETE',
+  });
+}
+
+export async function logoutAllDevices() {
+  try {
+    return await apiFetch('/api/v1/auth/logout-all/', {
+      method: 'POST',
+    });
+  } finally {
+    clearAccessToken();
+  }
+}
+
+export async function getRemoteConfig() {
+  return await apiFetch('/api/v1/config/', {
+    skipAuth: true,
+  });
+}
+
+export async function reportClientError(errorPayload) {
+  try {
+    return await apiFetch('/api/v1/client-errors/', {
+      method: 'POST',
+      body: errorPayload,
+      skipAuth: true,
+    });
+  } catch {
+    // Fail silently so error reporting never cascades into more errors
+  }
+}
+
+export async function submitFeedback(feedbackPayload) {
+  return await apiFetch('/api/v1/feedback/', {
+    method: 'POST',
+    body: feedbackPayload,
+  });
+}
+
+export async function submitDetectionFeedback(detectionData) {
+  return await apiFetch('/api/v1/feedback/detection/', {
+    method: 'POST',
+    body: detectionData,
+  });
 }

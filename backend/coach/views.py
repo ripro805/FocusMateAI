@@ -11,6 +11,7 @@ from rest_framework import status, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
+from accounts.permissions import IsEmailVerified
 
 from .constants import (
     CURRENT_CONSENT_VERSION,
@@ -161,9 +162,9 @@ class WeeklyPlanView(APIView):
     """
     POST /api/v1/coach/weekly-plan/
     Generates or retrieves cached weekly study plan.
-    Requires consent.
+    Requires consent and verified email.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request):
         if check_parent_account(request.user):
@@ -246,7 +247,7 @@ class SessionDebriefView(APIView):
     POST /api/v1/coach/debrief/{session_id}/
     Provides instant, compassionate debrief on completed study session (>= 10 min).
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request, session_id):
         if check_parent_account(request.user):
@@ -300,7 +301,7 @@ class AskCoachView(APIView):
     Answers student questions on study habits, exam strategies, and routines.
     Pre-LLM crisis intervention filter and injection hardening applied.
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsEmailVerified]
 
     def post(self, request):
         if check_parent_account(request.user):

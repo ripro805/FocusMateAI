@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { visualizer } from 'rollup-plugin-visualizer';
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -17,7 +18,7 @@ export default defineConfig({
         background_color: '#020617',
         display: 'standalone',
         orientation: 'portrait-primary',
-        start_url: '/',
+        start_url: '/app',
         icons: [
           {
             src: '/icons/icon-192.png',
@@ -66,9 +67,30 @@ export default defineConfig({
         ],
       },
     }),
+    visualizer({
+      filename: 'dist/stats.html',
+      gzipSize: true,
+      brotliSize: true,
+      open: false,
+    }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
+          'vendor-charts': ['recharts'],
+          'vendor-motion': ['framer-motion'],
+          'vendor-mediapipe': ['@mediapipe/tasks-vision'],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     host: true,
+  },
+  test: {
+    exclude: ['**/node_modules/**', '**/e2e/**', '**/dist/**'],
   },
 });

@@ -256,6 +256,8 @@ class CoachAPITests(APITestCase):
     """
     def setUp(self):
         self.user = User.objects.create_user(email="student@focusmate.local", password="StudentPass123!")
+        self.user.email_verified_at = timezone.now()
+        self.user.save()
         self.user.profile.language = "bn"
         self.user.profile.plan = "free"
         self.user.profile.role = "student"
@@ -296,6 +298,16 @@ class CoachAPITests(APITestCase):
         res = self.client.get(url)
         self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(res.data['error']['code'], 'PARENT_ACCOUNT')
+
+    def test_unverified_email_blocked_from_generating_plan(self):
+        unverified_user = User.objects.create_user(email="unverified@focusmate.local", password="StudentPass123!")
+        unverified_user.email_verified_at = None
+        unverified_user.save()
+        self.client.force_authenticate(user=unverified_user)
+        url = reverse('coach-weekly-plan')
+        res = self.client.post(url, {})
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(res.data['error']['code'], 'EMAIL_NOT_VERIFIED')
 
     def test_coach_unconsented_returns_403_consent_required(self):
         self.client.force_authenticate(user=self.user)

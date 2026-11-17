@@ -10,8 +10,9 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ALERT_LEVELS, ATTENTION_STATES } from '../lib/constants.js';
+import DetectionFeedbackChip from './DetectionFeedbackChip.jsx';
 
-export function AlertOverlay({ alert, onDismiss }) {
+export function AlertOverlay({ alert, onDismiss, metrics, sensitivity, readingMode }) {
   if (!alert || alert.level === ALERT_LEVELS.NONE) {
     return null;
   }
@@ -58,6 +59,12 @@ export function AlertOverlay({ alert, onDismiss }) {
                 <span className="text-xs text-slate-200">
                   {message || (isDrowsy ? 'Blink gently & maintain focus.' : 'Bring attention back to your studies.')}
                 </span>
+                <DetectionFeedbackChip
+                  alertInfo={alert}
+                  metrics={metrics}
+                  sensitivity={sensitivity}
+                  readingMode={readingMode}
+                />
               </div>
             </div>
           </motion.div>
