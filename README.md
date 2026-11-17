@@ -1,18 +1,41 @@
-# FocusMate AI 🧠⚡ (Module 4)
+# FocusMate AI 🧠⚡ (Module 5)
 
 > **"Your AI study mate that keeps you awake and focused."**
 
-FocusMate AI is a futuristic real-time attention, drowsiness, and fatigue detection web application designed specifically for students. It monitors focus, posture, and alertness during study sessions and provides smart, non-annoying cognitive feedback while saving study history securely and delivering deep visual study analytics.
+FocusMate AI is a futuristic real-time attention, drowsiness, and fatigue detection web application designed specifically for students. It monitors focus, posture, and alertness during study sessions, provides smart, non-annoying cognitive feedback, seamlessly integrates with a Pomodoro timer, saves study history securely, delivers deep visual study analytics, and rewards consistent effort through a healthy, non-punitive gamification layer.
 
 ---
 
 ## 🔒 Core Privacy Guarantee
 **Video, camera frames, and facial landmarks NEVER leave your browser.**  
-All facial landmark detection, iris gaze tracking, eye aspect ratio (EAR), and head pose estimation execute **100% client-side** using `@mediapipe/tasks-vision` (WebAssembly & WebGL GPU acceleration). The backend REST API server receives only high-level aggregated study statistics (seconds spent in each state, blink/yawn counts, and discrete events).
+All facial landmark detection, iris gaze tracking, eye aspect ratio (EAR), and head pose estimation execute **100% client-side** using `@mediapipe/tasks-vision` (WebAssembly & WebGL GPU acceleration). The backend REST API server receives only high-level aggregated study statistics (seconds spent in each state, blink/yawn counts, and discrete events). During Pomodoro breaks, video tracks are immediately stopped and hardware is completely released.
 
 ---
 
-## ✨ What's New in Module 4
+## ✨ What's New in Module 5
+
+1. **Smart Pomodoro System Integrated with Vision AI**:
+   - Every Pomodoro focus block is an independent `StudySession` linked by `pomodoro_run_id`, maintaining analytics integrity.
+   - Breaks are **not** sessions and are never counted as study time.
+   - Automatic camera release on break (hardware video tracks stopped for guaranteed rest & privacy).
+   - Drift-free timestamp-based engine (`phaseStartAt` / `phaseEndAt`), tab title countdown, and Screen Wake Lock API.
+   - Procedural Web Audio chimes for break start and focus start (zero external audio files).
+   - Smart break suggestion when fatigue level $\ge 3$ or multiple Level 3 alerts occur.
+   - Calming break screen featuring an 8-second breathing orb and 5 rotating eye & posture exercises (20-20-20 rule, slow blinking, figure-8 rolling, neck release, hydration).
+
+2. **Healthy, Non-Punitive Gamification Layer**:
+   - **XP Math & Formulas**: Base XP ($2 \times \text{min}$), quality multipliers ($1.4\times$ for $\ge 90\%$, $1.2\times$ for $\ge 75\%$), Pomodoro completion bonus ($+15$ XP), calibration bonus ($+5$ XP), long focus bonus ($+10$ XP).
+   - **Wellbeing Guardrail**: Strict daily cap of 1,000 session XP, zero XP/badges for late-night studying (12 AM - 5 AM), and a supportive Rest Nudge banner after 6 hours of studying or when the cap is reached.
+   - **Level Progression (1-100)**: Square-root formula ($L = 1 + \lfloor\sqrt{\text{XP}/40}\rfloor$) with bilingual ranks (Novice to Legend).
+   - **Streak Simulation & Freezes**: Qualifying days ($\ge 25$ min in user timezone), automatic streak freezes (max 2) earned every 7 qualifying days. No guilt or shame copy.
+   - **Deterministic Daily Quests**: 3 daily quests generated via `md5(user_id:date)` with 100% hash parity between Python and pure JS.
+   - **25 Achievement Badges**: Bronze, Silver, Gold, Diamond, and Secret badges with progress rings and tier badges.
+   - **High-Resolution Canvas Share Cards**: 1080×1080 (Square) and 1080×1920 (Story) PNG cards generated entirely in-browser with Web Share API and download fallback. Zero biometric data.
+
+3. **100% Client-Server Parity Guarantee**:
+   - Authenticated users get server-authoritative numbers from `/api/v1/gamification/`.
+   - Guest users compute **identical** numbers purely on-device from IndexedDB via pure functions in `lib/gamification/`.
+   - Verified with shared parity fixtures across both Django (`python backend/manage.py test gamification`) and Vitest (`npm run test`).
 
 1. **Full-Featured Study Analytics Dashboard**:
    - Executive KPI cards (Study Time, Weighted Focus Score, Longest Streak, Microsleeps & Yawns).
@@ -125,25 +148,37 @@ FocusMateAI/ (Root Workspace)
 │       │   ├── CalibrationWizard.jsx
 │       │   ├── AlertOverlay.jsx
 │       │   ├── SettingsPanel.jsx
-│       │   └── DebugPanel.jsx
+│       │   ├── DebugPanel.jsx
+│       │   ├── pomodoro/              # PomodoroPanel, BreakScreen, Eye exercises
+│       │   └── gamification/          # XPBar, Badges, Quests, Confetti, ShareDialog
 │       ├── lib/
 │       │   ├── analytics/             # Pure on-device analytics engine (client-server parity)
-│       │   │   ├── tz.js              # Native Intl timezone helpers
-│       │   │   ├── timeline.js        # Timeline decoding & moment extractors
-│       │   │   ├── insights.js        # Mirrored deterministic rule engine
-│       │   │   └── index.js           # Full local computation suite
+│       │   ├── gamification/          # Pure XP, levels, streak, quest, badge engine
+│       │   ├── pomodoro/              # Drift-free timestamp Pomodoro engine & chimes
+│       │   ├── shareCard.js           # Pure HTML5 canvas 1080p card generator
+│       │   ├── wakeLock.js            # Screen Wake Lock API wrapper
+│       │   ├── titleTimer.js          # Tab title countdown & emoji manager
 │       │   ├── idb.js                 # Native promise IndexedDB store
 │       │   ├── sessionRecorder.js     # Pure session telemetry tracker
 │       │   └── ...
+│       ├── pages/
+│       │   ├── LivePage.jsx
+│       │   ├── DashboardPage.jsx
+│       │   ├── AchievementsPage.jsx   # Level hero, streak calendar, quests, badges, XP ledger
+│       │   ├── SessionDetailPage.jsx
+│       │   └── WeeklyReportPage.jsx
 │       └── i18n/
-│           └── insights.js            # Bilingual insight & highlight templates
+│           ├── insights.js            # Bilingual insight & highlight templates
+│           └── gamification.js        # Bilingual badges, quests, levels, eye exercises
 ├── docs/
 │   ├── MODULE_1_BANGLA.md
 │   ├── MODULE_2_BANGLA.md
 │   ├── MODULE_3_BANGLA.md
-│   └── MODULE_4_BANGLA.md
+│   ├── MODULE_4_BANGLA.md
+│   └── MODULE_5_BANGLA.md
 └── shared_fixtures/
-    └── analytics_parity_fixture.json  # Reference dataset verifying exact parity
+    ├── analytics_parity_fixture.json    # Reference dataset verifying analytics parity
+    └── gamification_parity_fixture.json # Reference dataset verifying gamification parity
 ```
 
 ---
@@ -162,11 +197,11 @@ pip install -r backend/requirements.txt
 # Run migrations
 python backend/manage.py migrate
 
-# Seed 60-day demo dataset
+# Seed 45-day demo dataset with Pomodoro runs, 12-day streak & badges
 python backend/manage.py seed_demo
 
-# Run backend test suite (32 tests passing 100%)
-python backend/manage.py test accounts studies analytics core
+# Run backend test suite (45 tests passing 100%)
+python backend/manage.py test accounts studies analytics gamification core
 
 # Start Django development server (Port 8000)
 python backend/manage.py runserver 0.0.0.0:8000
@@ -176,10 +211,10 @@ python backend/manage.py runserver 0.0.0.0:8000
 ```bash
 cd frontend
 
-# Install dependencies (only recharts & react-router-dom added)
+# Install dependencies
 npm install
 
-# Run frontend test suite (77 tests passing 100%)
+# Run frontend test suite (88 tests passing 100%)
 npm run test
 
 # Verify production build & code-splitting

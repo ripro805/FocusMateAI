@@ -46,13 +46,21 @@ import SyncBadge from './components/SyncBadge';
 import SessionSummary from './components/SessionSummary';
 import HistoryList from './components/HistoryList';
 
+// Module 5 Gamification & Pomodoro
+import { usePomodoro } from './hooks/usePomodoro';
+import { useGamification } from './hooks/useGamification';
+import XPBar from './components/gamification/XPBar';
+import ShareDialog from './components/gamification/ShareDialog';
+import RewardsModal from './components/gamification/RewardsModal';
+
 // Page Components
 import LivePage from './pages/LivePage';
 
-// Lazy Loaded Analytics Pages (Code-splitting keeps initial live vision bundle small)
+// Lazy Loaded Analytics & Gamification Pages (Code-splitting keeps initial live vision bundle small)
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const SessionDetailPage = lazy(() => import('./pages/SessionDetailPage'));
 const WeeklyReportPage = lazy(() => import('./pages/WeeklyReportPage'));
+const AchievementsPage = lazy(() => import('./pages/AchievementsPage'));
 
 function PageLoadingFallback() {
   return (
@@ -90,6 +98,12 @@ function AppContent() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [summaryData, setSummaryData] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
+
+  // Module 5 Gamification & Pomodoro State
+  const gamification = useGamification();
+  const [isShareOpen, setIsShareOpen] = useState(false);
+  const [shareData, setShareData] = useState(null);
+  const [rewardsModalData, setRewardsModalData] = useState(null);
 
   // FPS calculation references
   const fpsFrameCountRef = useRef(0);
@@ -317,38 +331,100 @@ function AppContent() {
     saveSettings(def);
   };
 
-  // Start Live Session
-  const handleStartSession = async () => {
-    unlockAudio();
-    const success = await startCamera();
-    if (success) {
+  // Pomodoro Engine & Session Linking
+  const pomodoro = usePomodoro({
+    settings,
+    onStartFocusBlock: ({ runId, blockIndex, plannedSeconds }) => {
       resetSession();
       prevBlinkCountRef.current = 0;
       prevYawningRef.current = false;
       prevMicrosleepRef.current = false;
       startAlertSession();
       startRecording(activeSubject);
+    },
+    onEndFocusBlock: async ({ runId, blockIndex, plannedSeconds, endedEarly, breaksTaken }) => {
+      stopAlertSession();
+      const result = await stopRecording();
+      if (result && result.isEligible) {
+        const { payload, isGuest, rewards } = await saveCompletedSession(result.data, {
+          subjectId: activeSubject?.id,
+          sensitivity: settings.sensitivity,
+          gentleMode: settings.gentleMode,
+          calibrated: Boolean(profile?.isCalibrated),
+          pomodoroRunId: runId,
+          pomodoroIndex: blockIndex,
+          plannedSeconds,
+          endedEarly,
+          breaksTaken,
+          notes: '',
+        });
+        if (rewards) {
+          gamification.applyRewards(rewards);
+          setRewardsModalData({ rewards, sessionData: payload });
+        }
+        setSummaryData({ ...payload, subject: activeSubject, isGuest, rewards });
+      }
+    },
+    onCameraPause: () => {
+      stopCamera();
+    },
+    onCameraResume: async () => {
+      unlockAudio();
+      await startCamera();
+    },
+  });
+
+  // Smart Break Monitoring
+  useEffect(() => {
+    if (pomodoro.isFocus) {
+      pomodoro.checkSmartBreak(engineState.fatigueLevel, 0);
+    }
+  }, [engineState.fatigueLevel, pomodoro.isFocus, pomodoro.checkSmartBreak]);
+
+  // Start Live Session
+  const handleStartSession = async () => {
+    unlockAudio();
+    if (pomodoro.mode === 'pomodoro') {
+      await pomodoro.startRun();
+    } else {
+      const success = await startCamera();
+      if (success) {
+        resetSession();
+        prevBlinkCountRef.current = 0;
+        prevYawningRef.current = false;
+        prevMicrosleepRef.current = false;
+        startAlertSession();
+        startRecording(activeSubject);
+      }
     }
   };
 
   // Stop Live Session & Record
   const handleStopSession = async () => {
-    stopCamera();
-    stopAlertSession();
-
-    const result = await stopRecording();
-    if (result && result.isEligible) {
-      const { payload, isGuest } = await saveCompletedSession(result.data, {
-        subjectId: activeSubject?.id,
-        sensitivity: settings.sensitivity,
-        gentleMode: settings.gentleMode,
-        calibrated: Boolean(profile?.isCalibrated),
-        notes: '',
-      });
-      setSummaryData({ ...payload, subject: activeSubject, isGuest });
+    if (pomodoro.mode === 'pomodoro') {
+      await pomodoro.stopRun();
     } else {
-      setToastMessage('সেশনটি ৩০ সেকেন্ডের কম হওয়ায় সেভ করা হয়নি।');
-      setTimeout(() => setToastMessage(''), 3500);
+      stopCamera();
+      stopAlertSession();
+
+      const result = await stopRecording();
+      if (result && result.isEligible) {
+        const { payload, isGuest, rewards } = await saveCompletedSession(result.data, {
+          subjectId: activeSubject?.id,
+          sensitivity: settings.sensitivity,
+          gentleMode: settings.gentleMode,
+          calibrated: Boolean(profile?.isCalibrated),
+          notes: '',
+        });
+        if (rewards) {
+          gamification.applyRewards(rewards);
+          setRewardsModalData({ rewards, sessionData: payload });
+        }
+        setSummaryData({ ...payload, subject: activeSubject, isGuest, rewards });
+      } else {
+        setToastMessage('সেশনটি ৩০ সেকেন্ডের কম হওয়ায় সেভ করা হয়নি।');
+        setTimeout(() => setToastMessage(''), 3500);
+      }
     }
   };
 
@@ -488,11 +564,50 @@ function AppContent() {
         <SessionSummary
           sessionData={summaryData}
           onClose={() => setSummaryData(null)}
+          onOpenShareCard={() => {
+            setShareData({
+              period: 'session',
+              focusScore: summaryData.focus_score || Math.round(((summaryData.focused_seconds || 0) + (summaryData.reading_seconds || 0)) / Math.max(1, summaryData.duration_seconds || 1) * 100),
+              durationSeconds: summaryData.duration_seconds || 1500,
+              streak: gamification.stats.current_streak,
+              level: gamification.stats.level,
+              studentName: profile?.displayName || user?.email?.split('@')[0] || 'Learner',
+            });
+            setIsShareOpen(true);
+          }}
           onSaveNotes={(notes) => {
             setSummaryData((prev) => ({ ...prev, notes }));
           }}
         />
       )}
+
+      {/* Rewards Celebration Modal */}
+      <RewardsModal
+        isOpen={Boolean(rewardsModalData)}
+        rewards={rewardsModalData?.rewards}
+        sessionData={rewardsModalData?.sessionData}
+        onClose={() => setRewardsModalData(null)}
+        onOpenShareCard={() => {
+          setShareData({
+            period: 'session',
+            focusScore: rewardsModalData?.sessionData?.focus_score || 88,
+            durationSeconds: rewardsModalData?.sessionData?.duration_seconds || 1500,
+            streak: gamification.stats.current_streak,
+            level: gamification.stats.level,
+            studentName: profile?.displayName || user?.email?.split('@')[0] || 'Learner',
+          });
+          setIsShareOpen(true);
+        }}
+        language={settings.language || 'bn'}
+      />
+
+      {/* Social Share Card Dialog */}
+      <ShareDialog
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        initialData={shareData || {}}
+        language={settings.language || 'bn'}
+      />
 
       {/* Top Header & Navigation */}
       <header className="relative z-20 border-b border-cyan-500/15 bg-navy-950/60 backdrop-blur-xl sticky top-0 px-4 lg:px-8 py-3">
@@ -513,7 +628,7 @@ function AppContent() {
                     FocusMate AI
                   </h1>
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                    MODULE 4
+                    MODULE 5
                   </span>
                   {profile?.isCalibrated && (
                     <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
@@ -559,6 +674,20 @@ function AppContent() {
               </NavLink>
 
               <NavLink
+                to="/achievements"
+                className={({ isActive }) =>
+                  `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+                    isActive
+                      ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                  }`
+                }
+              >
+                <span>🏆</span>
+                <span>অর্জন ও স্তর</span>
+              </NavLink>
+
+              <NavLink
                 to="/report"
                 className={({ isActive }) =>
                   `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
@@ -576,6 +705,9 @@ function AppContent() {
 
           {/* Right Badges & Controls */}
           <div className="flex items-center gap-2.5 flex-wrap">
+            {/* XP Navbar Badge */}
+            <XPBar stats={gamification.stats} showStreak={settings.showStreakOnHeader !== false} />
+
             {/* Sync Badge */}
             <SyncBadge
               onOpenAuth={() => {
@@ -676,6 +808,13 @@ function AppContent() {
               recoverableDraft={recoverableDraft}
               handleRecoverDraft={handleRecoverDraft}
               discardDraft={discardDraft}
+              pomodoroState={pomodoro}
+              onStartPomodoro={pomodoro.startRun}
+              onStopPomodoro={pomodoro.stopRun}
+              onEndEarly={pomodoro.endEarly}
+              onSkipBreak={pomodoro.skipBreak}
+              onExtendBreak={pomodoro.extendBreak}
+              onDismissSmartBreak={pomodoro.dismissSmartBreak}
             />
           }
         />
@@ -685,6 +824,15 @@ function AppContent() {
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <DashboardPage />
+            </Suspense>
+          }
+        />
+
+        <Route
+          path="/achievements"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <AchievementsPage />
             </Suspense>
           }
         />
@@ -722,7 +870,7 @@ function AppContent() {
       {/* Cyber Footer */}
       <footer className="relative z-20 border-t border-cyan-500/10 py-4 px-6 text-center text-xs font-mono text-slate-400 bg-navy-950/40 backdrop-blur-md">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>FocusMate AI • Module 4 Production Build</span>
+          <span>FocusMate AI • Module 5 Production Build</span>
           <span className="text-cyan-400/80">
             Privacy Guaranteed: Zero video or biometric data transmitted to servers
           </span>
@@ -755,6 +903,18 @@ function AppContent() {
         >
           <span className="text-base">📊</span>
           <span>ড্যাশবোর্ড</span>
+        </NavLink>
+
+        <NavLink
+          to="/achievements"
+          className={({ isActive }) =>
+            `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
+              isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+            }`
+          }
+        >
+          <span className="text-base">🏆</span>
+          <span>অর্জন</span>
         </NavLink>
 
         <NavLink

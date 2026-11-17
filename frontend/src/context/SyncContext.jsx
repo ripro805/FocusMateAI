@@ -9,6 +9,7 @@ import {
 import { buildSessionPayload } from '../lib/payloadBuilder.js';
 import * as sessionsApi from '../api/sessions.js';
 import { useAuth } from './AuthContext.jsx';
+import { computeGamificationState, diffState } from '../lib/gamification/index.js';
 
 const SyncContext = createContext(null);
 
@@ -39,11 +40,46 @@ export function SyncProvider({ children }) {
       const isGuest = !isAuthenticated;
       const payload = buildSessionPayload(recorderData, options);
 
+      let rewards = null;
+      if (isGuest) {
+        // Pure client rewards calculation with 100% parity
+        const prevSessions = (await getGuestSessions()) || [];
+        const prevState = computeGamificationState(prevSessions, {
+          userId: 'guest',
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka',
+          dailyGoalMinutes: 120,
+        });
+
+        const nextSessions = [...prevSessions, payload];
+        const nextState = computeGamificationState(nextSessions, {
+          userId: 'guest',
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka',
+          dailyGoalMinutes: 120,
+        });
+
+        rewards = diffState(prevState, nextState);
+      }
+
       const result = await saveSessionLocally(payload, isGuest);
+
+      if (isAuthenticated) {
+        try {
+          const directRes = await sessionsApi.createSession(payload);
+          rewards = directRes?.rewards || null;
+          await deleteLocalSession(payload.client_id);
+        } catch {
+          // If offline or request fails, session remains safely queued in IndexedDB
+        }
+      }
+
       return {
-        payload,
+        payload: {
+          ...payload,
+          rewards,
+        },
         isGuest,
         queued: result.queued,
+        rewards,
       };
     },
     [isAuthenticated]

@@ -75,16 +75,21 @@ class StudySessionBulkCreateView(APIView):
             )
 
         results = []
+        from gamification.services import GamificationService
+        gamification_service = GamificationService(request.user)
+
         for item in items:
             client_id = item.get('client_id')
             serializer = StudySessionCreateSerializer(data=item, context={'request': request})
             if serializer.is_valid():
                 session = serializer.save()
                 is_duplicate = getattr(serializer, 'is_duplicate', False)
+                rewards = gamification_service.apply_session(session)
                 results.append({
                     'client_id': client_id,
                     'status': 'duplicate' if is_duplicate else 'created',
                     'id': str(session.id),
+                    'rewards': rewards,
                 })
             else:
                 errors = serializer.errors
@@ -122,8 +127,15 @@ class StudySessionListCreateView(generics.ListCreateAPIView):
         is_duplicate = getattr(serializer, 'is_duplicate', False)
         output_serializer = StudySessionDetailSerializer(session)
 
+        # Apply gamification rewards (idempotent)
+        from gamification.services import GamificationService
+        rewards = GamificationService(request.user).apply_session(session)
+
+        data = dict(output_serializer.data)
+        data['rewards'] = rewards
+
         return Response(
-            output_serializer.data,
+            data,
             status=status.HTTP_200_OK if is_duplicate else status.HTTP_201_CREATED
         )
 
@@ -161,6 +173,11 @@ class StudySessionListCreateView(generics.ListCreateAPIView):
             except ValueError:
                 pass
 
+        # Filter by pomodoro_run_id
+        pomodoro_run_id = self.request.query_params.get('pomodoro_run_id')
+        if pomodoro_run_id:
+            queryset = queryset.filter(pomodoro_run_id=pomodoro_run_id)
+
         # Ordering
         ordering = self.request.query_params.get('ordering', '-started_at')
         if ordering in ['started_at', '-started_at', 'duration_seconds', '-duration_seconds', 'focus_score', '-focus_score']:
@@ -185,6 +202,13 @@ class StudySessionDetailView(generics.RetrieveUpdateDestroyAPIView):
         if self.request.method in ['PUT', 'PATCH']:
             return StudySessionUpdateSerializer
         return StudySessionDetailSerializer
+
+    def perform_destroy(self, instance):
+        user = instance.user
+        instance.delete()
+        # Clean up session/pomodoro ledger rows and refresh stats
+        from gamification.services import GamificationService
+        GamificationService(user).recompute_user()
 
 
 class StudySessionExportCSVView(APIView):

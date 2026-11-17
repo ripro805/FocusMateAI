@@ -233,7 +233,62 @@ export function SettingsPanel({
               </p>
             </div>
 
-            {/* 5. Language Selection */}
+            {/* 5. Pomodoro & Focus Settings */}
+            <div className="flex flex-col gap-3 p-3.5 rounded-xl bg-slate-900/60 border border-slate-700/80">
+              <span className="text-xs font-mono font-semibold text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
+                <span>🍅</span> Pomodoro & Timer Preferences
+              </span>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-300">Break Chime (শান্ত ঘণ্টাধ্বনি)</span>
+                <button
+                  onClick={() => onUpdateSetting('pomodoroBreakChime', settings.pomodoroBreakChime === false)}
+                  className={`w-11 h-6 rounded-full transition-colors p-1 ${
+                    settings.pomodoroBreakChime !== false ? 'bg-cyan-500' : 'bg-slate-700'
+                  }`}
+                >
+                  <div
+                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                      settings.pomodoroBreakChime !== false ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-300">Keep Screen Awake (Wake Lock)</span>
+                <button
+                  onClick={() => onUpdateSetting('keepScreenAwake', settings.keepScreenAwake === false)}
+                  className={`w-11 h-6 rounded-full transition-colors p-1 ${
+                    settings.keepScreenAwake !== false ? 'bg-cyan-500' : 'bg-slate-700'
+                  }`}
+                >
+                  <div
+                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                      settings.keepScreenAwake !== false ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-300">Show Streak on Header</span>
+                <button
+                  onClick={() => onUpdateSetting('showStreakOnHeader', settings.showStreakOnHeader === false)}
+                  className={`w-11 h-6 rounded-full transition-colors p-1 ${
+                    settings.showStreakOnHeader !== false ? 'bg-cyan-500' : 'bg-slate-700'
+                  }`}
+                >
+                  <div
+                    className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                      settings.showStreakOnHeader !== false ? 'translate-x-5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* 6. Language Selection */}
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-700">
               <span className="text-xs font-mono font-semibold text-slate-300 uppercase">
                 Language (ভাষা)

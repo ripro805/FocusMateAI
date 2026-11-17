@@ -1,12 +1,14 @@
 """
-FocusMate AI - Extended Demo Seed Command (Module 4)
-Generates 60 days of realistic study sessions for demo@focusmate.local with planted patterns:
+FocusMate AI - Extended Demo Seed Command (Modules 4 & 5)
+Generates 45 days of realistic study sessions for demo@focusmate.local with planted patterns:
 - Strong focus between 8:00 AM - 11:00 AM
 - Drowsy / low-energy window after 3:00 PM (15:00 - 18:00)
-- Higher Mathematics as the weakest subject vs Physics/Programming
+- Higher Mathematics as weakest subject vs Physics/Programming
 - 25-45 minute sessions as the sweet spot
-- Clear weekly rhythm with occasional rest days
-- Real discrete events (yawns, microsleeps, smart alerts)
+- Pomodoro runs linked with pomodoro_run_id and events
+- 12-day active streak with 1 freeze consumed
+- 6-8 earned badges and mixed quest completion
+- Automatic gamification recompute at the end
 """
 import random
 import uuid
@@ -17,12 +19,14 @@ from django.core.management.base import BaseCommand
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from studies.models import Subject, StudySession, SessionEvent
+from gamification.models import XPLedger, UserBadge, GamificationStats
+from gamification.services import GamificationService
 
 User = get_user_model()
 
 
 class Command(BaseCommand):
-    help = "Seeds 60 days of realistic study sessions with planted patterns for Module 4 analytics demo."
+    help = "Seeds 45 days of realistic study sessions with planted patterns and gamification state for demo user."
 
     def handle(self, *args, **options):
         if not settings.DEBUG:
@@ -52,6 +56,15 @@ class Command(BaseCommand):
             "language": "bn",
             "readingMode": "auto",
             "privacyMode": False,
+            "pomodoroPreset": "classic",
+            "pomodoroAutoStartBreaks": True,
+            "pomodoroAutoStartFocus": False,
+            "pomodoroBreakChime": True,
+            "keepScreenAwake": True,
+            "eyeExerciseTips": True,
+            "questsEnabled": True,
+            "showStreakOnHeader": True,
+            "shareCardIncludeName": False,
         }
         user.profile.save()
 
@@ -92,152 +105,124 @@ class Command(BaseCommand):
             subj.save()
             subject_map[name] = subj
 
-        # Clear existing sessions for clean seed
+        # Clear existing sessions & gamification for clean seed
+        XPLedger.objects.filter(user=user).delete()
+        UserBadge.objects.filter(user=user).delete()
+        GamificationStats.objects.filter(user=user).delete()
         StudySession.objects.filter(user=user).delete()
 
-        # 3. Generate 60 Days of Data
+        # 3. Generate 45 Days of Data
         now_local = datetime.now(tz)
         today = now_local.date()
 
-        self.stdout.write("Generating 60 days of patterned study sessions...")
-
-        random.seed(42)  # Deterministic seed for reproducible patterns
-
         sessions_to_create = []
         events_to_create = []
-
         total_sessions_created = 0
 
-        # Loop from 59 days ago to today
-        for days_ago in range(59, -1, -1):
-            target_date = today - timedelta(days=days_ago)
-            weekday = target_date.weekday()  # 0=Monday, 6=Sunday
+        # We construct a 12-day streak ending today:
+        # Days: today - 12 days to today:
+        # Let day offset 0 be today, 1 be yesterday, ..., 12 be 12 days ago.
+        # Day 6 (6 days ago): missed day (e.g. 0 min), but freeze earned at Day 7 protects it!
+        # Days 13 to 44: mixed past history with occasional gaps.
+        qualifying_offsets = set(range(13)) - {6}  # 0 to 12 except 6 (day 6 missed and frozen)
 
-            # Skip some days to create realistic calendar gaps (e.g. 1 out of 4 days rest)
-            if weekday == 6 and (days_ago % 2 == 0):
-                continue  # Skip some Sundays
-            if weekday == 3 and (days_ago % 5 == 0):
-                continue  # Skip occasional Thursdays
+        # Pre-seed random generator for reproducible demo data
+        prng = random.Random(42)
 
-            # Decide how many sessions today (1 to 3)
-            num_sessions = random.choices([1, 2, 3], weights=[30, 50, 20])[0]
+        for day_offset in range(44, -1, -1):
+            session_date = today - timedelta(days=day_offset)
 
-            # Available slots today
-            slots = []
-            # Morning slot: 8am - 11am (Strong focus)
-            if random.random() < 0.75:
-                morning_hour = random.choice([8, 9, 10])
-                slots.append((morning_hour, "morning"))
-            # Afternoon slot: 3pm - 6pm (Drowsy / Low Energy)
-            if random.random() < 0.65:
-                afternoon_hour = random.choice([15, 16, 17])
-                slots.append((afternoon_hour, "afternoon"))
-            # Evening slot: 8pm - 10pm (Normal)
-            if len(slots) < num_sessions and random.random() < 0.60:
-                evening_hour = random.choice([20, 21])
-                slots.append((evening_hour, "evening"))
+            # Determine whether this day has study sessions
+            if day_offset <= 12:
+                has_sessions = (day_offset in qualifying_offsets)
+            else:
+                # Historical days: 70% chance of studying
+                has_sessions = prng.random() < 0.70
 
-            slots = slots[:num_sessions]
+            if not has_sessions:
+                continue
 
-            for hour, slot_type in slots:
-                minute = random.randint(0, 40)
-                start_dt = datetime.combine(target_date, time(hour, minute), tzinfo=tz)
+            # Number of sessions for the day
+            if day_offset in [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]:
+                num_sessions = prng.choice([1, 2, 3])
+            else:
+                num_sessions = prng.choice([1, 2])
 
-                # Duration logic:
-                # 25-45m is the sweet spot
-                # occasional >60m to exhibit long session fatigue
-                if slot_type == "morning":
-                    # Sweet spot length
-                    duration_sec = random.choice([1800, 2100, 2400, 2700])  # 30-45m
-                    # Mornings: Physics, Programming, Math
-                    subj_name = random.choice(["Physics Mechanics", "Computer Programming", "Higher Mathematics"])
-                elif slot_type == "afternoon":
-                    # Afternoon: sometimes long session (fatigue test) or normal
-                    duration_sec = random.choice([2400, 3600, 4200, 4800])  # 40m - 80m
-                    subj_name = random.choice(["Higher Mathematics", "Organic Chemistry", "English Literature"])
-                else:
-                    duration_sec = random.choice([1500, 1800, 2700, 3600])
-                    subj_name = random.choice(["Computer Programming", "Physics Mechanics", "Organic Chemistry"])
+            # Is this day a Pomodoro day?
+            is_pomodoro_day = (day_offset % 3 == 0)
+            pomodoro_run_id = uuid.uuid4() if is_pomodoro_day else None
 
-                end_dt = start_dt + timedelta(seconds=duration_sec)
+            current_time_cursor = time(8, 30)
+
+            for s_idx in range(num_sessions):
+                subj_name, _ = prng.choice(subjects_data)
                 subject = subject_map[subj_name]
 
-                # Focus Score calculation based on planted rules:
-                # 1. Morning (8-11am): 85-95%
-                # 2. Afternoon (3-6pm): 50-65% (Drowsy!)
-                # 3. Evening: 75-85%
-                # 4. Math penalty: -12% focus score
-                # 5. Long session (>60m): -15% focus score drop
-                if slot_type == "morning":
-                    target_score = random.uniform(86.0, 95.0)
-                elif slot_type == "afternoon":
-                    target_score = random.uniform(50.0, 62.0)
+                # Determine slot & duration
+                if is_pomodoro_day:
+                    dur_minutes = 25
+                    slot_type = "morning_peak" if current_time_cursor.hour < 12 else "afternoon_dip"
+                    planned_sec = 1500
+                    ended_early = False
+                    p_index = s_idx + 1
+                    breaks_taken = s_idx
                 else:
-                    target_score = random.uniform(75.0, 85.0)
+                    dur_minutes = prng.choice([25, 30, 45, 60])
+                    slot_type = "morning_peak" if current_time_cursor.hour < 12 else "afternoon_dip"
+                    planned_sec = None
+                    ended_early = False
+                    p_index = None
+                    breaks_taken = 0
 
+                duration_sec = dur_minutes * 60
+
+                # Focus distribution based on planted pattern
                 if subj_name == "Higher Mathematics":
-                    target_score -= 10.0  # Math weakness
-
-                if duration_sec > 3600:
-                    target_score -= 12.0  # Long session fatigue drop
-
-                target_score = max(40.0, min(96.0, target_score))
-
-                # Break down seconds into states: focused, reading, distracted, drowsy, away
-                focused_time = int(duration_sec * (target_score / 100.0))
-                remaining = duration_sec - focused_time
-
-                # Split focused_time into focused and reading
-                reading_share = random.uniform(0.15, 0.30)
-                reading_sec = int(focused_time * reading_share)
-                focused_sec = focused_time - reading_sec
-
-                if slot_type == "afternoon":
-                    # High drowsy
-                    drowsy_sec = int(remaining * random.uniform(0.60, 0.85))
-                    distracted_sec = remaining - drowsy_sec
+                    target_score = prng.uniform(55, 65)
+                elif slot_type == "morning_peak":
+                    target_score = prng.uniform(84, 94)
+                elif slot_type == "afternoon_dip":
+                    target_score = prng.uniform(60, 72)
                 else:
-                    # Low drowsy, mostly distracted
-                    drowsy_sec = int(remaining * random.uniform(0.10, 0.25))
+                    target_score = prng.uniform(75, 85)
+
+                focused_total = int(duration_sec * (target_score / 100.0))
+                reading_sec = int(focused_total * prng.uniform(0.15, 0.35))
+                focused_sec = focused_total - reading_sec
+                remaining = duration_sec - focused_total
+
+                if slot_type == "afternoon_dip":
+                    drowsy_sec = int(remaining * prng.uniform(0.6, 0.85))
                     distracted_sec = remaining - drowsy_sec
-
-                away_sec = 0
-                # Exact balance
-                focused_sec = duration_sec - (reading_sec + distracted_sec + drowsy_sec)
-
-                # Generate 10-second timeline string
-                num_buckets = math.ceil(duration_sec / 10)
-                f_buckets = math.floor(focused_sec / 10)
-                r_buckets = math.floor(reading_sec / 10)
-                d_buckets = math.floor(distracted_sec / 10)
-                z_buckets = math.floor(drowsy_sec / 10)
-                remaining_buckets = num_buckets - (f_buckets + r_buckets + d_buckets + z_buckets)
-                f_buckets += remaining_buckets
-
-                timeline = ("F" * f_buckets) + ("R" * r_buckets) + ("D" * d_buckets) + ("Z" * z_buckets)
-                timeline = timeline[:num_buckets]
-
-                # Longest streak
-                longest_streak = min(duration_sec, int(focused_time * random.uniform(0.5, 0.85)))
-
-                # Blinks & Yawns
-                minutes = duration_sec / 60
-                blinks = int(minutes * random.uniform(14, 22))
-
-                if slot_type == "afternoon" or drowsy_sec > 600:
-                    yawns = random.randint(3, 7)
-                    microsleeps = random.randint(1, 3)
-                    l1 = random.randint(2, 5)
-                    l2 = random.randint(1, 3)
-                    l3 = 1 if duration_sec > 2700 else 0
+                    yawns = prng.randint(2, 5)
+                    microsleeps = prng.randint(1, 3)
+                    l1, l2, l3 = prng.randint(1, 3), prng.randint(1, 2), 1
                 else:
-                    yawns = random.randint(0, 1)
+                    drowsy_sec = int(remaining * prng.uniform(0.0, 0.2))
+                    distracted_sec = remaining - drowsy_sec
+                    yawns = prng.randint(0, 1)
                     microsleeps = 0
-                    l1 = random.randint(0, 1)
-                    l2 = 0
-                    l3 = 0
+                    l1, l2, l3 = (1, 0, 0) if prng.random() < 0.3 else (0, 0, 0)
 
-                computed_score = round(((focused_sec + reading_sec) / duration_sec) * 100, 1)
+                # Generate bucket timeline
+                num_buckets = math.ceil(duration_sec / 10.0)
+                f_buckets = int(focused_sec / 10.0)
+                r_buckets = int(reading_sec / 10.0)
+                d_buckets = int(distracted_sec / 10.0)
+                z_buckets = num_buckets - (f_buckets + r_buckets + d_buckets)
+
+                bucket_list = ['F'] * f_buckets + ['R'] * r_buckets + ['D'] * d_buckets + ['Z'] * max(0, z_buckets)
+                prng.shuffle(bucket_list)
+                timeline = "".join(bucket_list[:num_buckets])
+
+                start_dt = datetime.combine(session_date, current_time_cursor, tzinfo=tz)
+                end_dt = start_dt + timedelta(seconds=duration_sec)
+
+                # Advance cursor for next session
+                next_start_hour = min(21, current_time_cursor.hour + (dur_minutes // 60) + prng.choice([1, 2, 3]))
+                current_time_cursor = time(next_start_hour, prng.choice([0, 15, 30]))
+
+                computed_score = round(((focused_sec + reading_sec) / duration_sec) * 100.0, 1)
 
                 session = StudySession(
                     id=uuid.uuid4(),
@@ -253,8 +238,8 @@ class Command(BaseCommand):
                     drowsy_seconds=drowsy_sec,
                     away_seconds=0,
                     focus_score=computed_score,
-                    longest_focus_streak_seconds=longest_streak,
-                    blink_count=blinks,
+                    longest_focus_streak_seconds=int(focused_sec * 0.6),
+                    blink_count=prng.randint(15, 25) * (dur_minutes),
                     yawn_count=yawns,
                     microsleep_count=microsleeps,
                     avg_perclos=round(drowsy_sec / duration_sec * 0.4, 4),
@@ -266,7 +251,12 @@ class Command(BaseCommand):
                     gentle_mode=False,
                     calibrated=True,
                     device_type="desktop",
-                    app_version="1.4.0",
+                    app_version="1.5.0",
+                    pomodoro_run_id=pomodoro_run_id,
+                    pomodoro_index=p_index,
+                    planned_seconds=planned_sec,
+                    ended_early=ended_early,
+                    breaks_taken=breaks_taken,
                     timeline=timeline,
                     notes=f"{subj_name} deep work session ({slot_type})",
                 )
@@ -274,35 +264,64 @@ class Command(BaseCommand):
                 total_sessions_created += 1
 
                 # Events
+                if is_pomodoro_day:
+                    events_to_create.append(SessionEvent(
+                        session=session,
+                        type="pomodoro_start",
+                        offset_seconds=0,
+                        payload={"planned_seconds": planned_sec}
+                    ))
+                    events_to_create.append(SessionEvent(
+                        session=session,
+                        type="pomodoro_complete",
+                        offset_seconds=duration_sec,
+                        payload={"pomodoro_index": p_index}
+                    ))
+                    if breaks_taken > 0:
+                        events_to_create.append(SessionEvent(
+                            session=session,
+                            type="break_end",
+                            offset_seconds=0,
+                            payload={"break_duration": 300}
+                        ))
+
                 if yawns > 0:
-                    for y_i in range(yawns):
+                    for _ in range(yawns):
                         events_to_create.append(SessionEvent(
                             session=session,
                             type="yawn",
-                            offset_seconds=random.randint(300, max(301, duration_sec - 100)),
-                            payload={"mar": round(random.uniform(0.65, 0.85), 2)}
+                            offset_seconds=prng.randint(300, max(301, duration_sec - 100)),
+                            payload={"mar": round(prng.uniform(0.65, 0.85), 2)}
                         ))
                 if microsleeps > 0:
-                    for m_i in range(microsleeps):
+                    for _ in range(microsleeps):
                         events_to_create.append(SessionEvent(
                             session=session,
                             type="microsleep",
-                            offset_seconds=random.randint(1200, max(1201, duration_sec - 50)),
-                            payload={"ear": round(random.uniform(0.08, 0.14), 2)}
+                            offset_seconds=prng.randint(1200, max(1201, duration_sec - 50)),
+                            payload={"ear": round(prng.uniform(0.08, 0.14), 2)}
                         ))
                 if l3 > 0:
-                    # Late alert after 45m
                     events_to_create.append(SessionEvent(
                         session=session,
                         type="alert_l3",
-                        offset_seconds=min(duration_sec - 60, random.randint(2800, 3600)),
+                        offset_seconds=min(duration_sec - 60, prng.randint(1200, 2000)),
                         payload={"reason": "persistent_drowsy"}
                     ))
 
-        # Bulk save
+        # Bulk save sessions and events
         StudySession.objects.bulk_create(sessions_to_create)
         SessionEvent.objects.bulk_create(events_to_create)
 
+        # 4. Run Gamification Recompute
+        gamification_service = GamificationService(user)
+        state = gamification_service.recompute_user()
+
+        earned_badges = [b['code'] for b in state['badges'] if b['earned']]
+
         self.stdout.write(self.style.SUCCESS(
-            f"Successfully seeded {total_sessions_created} patterned sessions and {len(events_to_create)} events across 60 days for {demo_email}."
+            f"Successfully seeded {total_sessions_created} sessions across 45 days for {demo_email}.\n"
+            f"Gamification Recomputed: Level {state['level_info']['level']} ({state['total_xp']} XP), "
+            f"Current Streak: {state['streak_info']['current_streak']}d, Longest: {state['streak_info']['longest_streak']}d, "
+            f"Freezes Left: {state['streak_info']['freezes_available']}, Badges Earned: {len(earned_badges)} {earned_badges}"
         ))

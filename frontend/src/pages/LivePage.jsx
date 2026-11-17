@@ -12,6 +12,8 @@ import { StatusOrb } from '../components/StatusOrb';
 import { MetricsGrid } from '../components/MetricCard';
 import { ControlBar } from '../components/ControlBar';
 import DraftRecoveryPrompt from '../components/DraftRecoveryPrompt';
+import PomodoroPanel from '../components/pomodoro/PomodoroPanel';
+import BreakScreen from '../components/pomodoro/BreakScreen';
 
 export default function LivePage({
   videoRef,
@@ -37,6 +39,13 @@ export default function LivePage({
   recoverableDraft,
   handleRecoverDraft,
   discardDraft,
+  pomodoroState,
+  onStartPomodoro,
+  onStopPomodoro,
+  onEndEarly,
+  onSkipBreak,
+  onExtendBreak,
+  onDismissSmartBreak,
 }) {
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -94,6 +103,22 @@ export default function LivePage({
           />
         </motion.div>
 
+        {/* Pomodoro Panel (Free vs Pomodoro mode, presets, countdown ring) */}
+        {pomodoroState && (
+          <motion.div variants={itemVariants}>
+            <PomodoroPanel
+              pomodoroState={pomodoroState}
+              isCameraActive={isCameraActive}
+              onStartPomodoro={onStartPomodoro}
+              onStopPomodoro={onStopPomodoro}
+              onEndEarly={onEndEarly}
+              onSkipBreak={onSkipBreak}
+              onExtendBreak={onExtendBreak}
+              onDismissSmartBreak={onDismissSmartBreak}
+            />
+          </motion.div>
+        )}
+
         {/* Model Loading / Error Notices */}
         {isModelLoading && (
           <motion.div
@@ -123,81 +148,94 @@ export default function LivePage({
           </motion.div>
         )}
 
-        {/* Central Workspace: Responsive Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Camera HUD (5 cols on large screens) */}
-          <motion.div variants={itemVariants} className="lg:col-span-5 flex flex-col gap-4">
-            <CameraHUD
-              videoRef={videoRef}
-              canvasRef={canvasRef}
-              isActive={isCameraActive}
-              isModelReady={isModelReady}
-              faceFound={engineState.faceFound}
-              isLowLight={engineState.isLowLight}
-              privacyMode={privacyMode}
-              smoothedEAR={engineState.smoothedEAR}
-              smoothedYaw={engineState.relativeYaw ?? engineState.smoothedYaw}
-              smoothedPitch={engineState.relativePitch ?? engineState.smoothedPitch}
-              isReadingMode={engineState.isReadingMode}
-              relativePitch={engineState.relativePitch ?? engineState.smoothedPitch}
-              mar={engineState.mar}
-              gaze={{
-                horizontal: engineState.gazeH,
-                vertical: engineState.gazeV,
-                isLookingAtScreen: engineState.isGazeOnScreen,
-              }}
-              isYawning={engineState.isYawning}
-            />
-
-            {/* Hardware Acceleration & Pipeline Status Info */}
-            <div className="cyber-glass rounded-xl p-3 border border-cyan-500/15 flex items-center justify-between text-xs font-mono text-slate-400">
-              <span className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-cyan-400" />
-                ACCELERATION: <strong className="text-cyan-300">{delegateUsed || 'DETECTING'}</strong>
-              </span>
-              <span>468 NODES • 10 FPS REACT LOOP</span>
-            </div>
-          </motion.div>
-
-          {/* Right Column: Status Orb & Real-time Metrics (7 cols on large screens) */}
-          <motion.div variants={itemVariants} className="lg:col-span-7 flex flex-col gap-6">
-            {/* Cognitive Status Orb */}
-            <StatusOrb
-              state={engineState.state}
-              isActive={isCameraActive}
-              reasons={engineState.reasons}
-              fatigueLevel={engineState.fatigueLevel}
-            />
-
-            {/* Telemetry Metric Cards */}
-            <MetricsGrid
-              focusScore={engineState.focusScore}
-              focusStreak={engineState.focusStreak}
-              bestFocusStreak={engineState.bestFocusStreak}
-              blinkCount={engineState.blinkCount}
-              blinkRate={engineState.blinkRatePerMin}
-              avgBlinkDurationMs={(engineState.avgBlinkDurationS || 0) * 1000}
-              smoothedEAR={engineState.smoothedEAR}
-              earThreshold={engineState.earThreshold}
-              smoothedYaw={engineState.relativeYaw ?? engineState.smoothedYaw}
-              smoothedPitch={engineState.relativePitch ?? engineState.smoothedPitch}
-              timeline={engineState.timeline}
-              totalActiveTime={engineState.totalActiveTime}
-              perclos={engineState.perclos}
-              microsleepDetected={engineState.isMicrosleep}
-              yawnCount10m={engineState.sessionYawnCount}
-              isYawning={engineState.isYawning}
-              mar={engineState.mar}
-              gaze={{
-                horizontal: engineState.gazeH,
-                vertical: engineState.gazeV,
-                isLookingAtScreen: engineState.isGazeOnScreen,
-                isDistracted: engineState.isGazeDistracted,
-              }}
-              isReadingMode={engineState.isReadingMode}
+        {/* Central Workspace: Break Screen if in Break Phase; else Camera HUD & Metrics */}
+        {pomodoroState?.isBreak ? (
+          <motion.div variants={itemVariants} className="w-full">
+            <BreakScreen
+              isLongBreak={pomodoroState.isLongBreak}
+              remainingSeconds={pomodoroState.remainingSeconds}
+              onSkipBreak={onSkipBreak}
+              onExtendBreak={onExtendBreak}
+              extensionsCount={pomodoroState.breakExtensionsCount}
+              language={profile?.language || 'bn'}
             />
           </motion.div>
-        </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column: Camera HUD (5 cols on large screens) */}
+            <motion.div variants={itemVariants} className="lg:col-span-5 flex flex-col gap-4">
+              <CameraHUD
+                videoRef={videoRef}
+                canvasRef={canvasRef}
+                isActive={isCameraActive}
+                isModelReady={isModelReady}
+                faceFound={engineState.faceFound}
+                isLowLight={engineState.isLowLight}
+                privacyMode={privacyMode}
+                smoothedEAR={engineState.smoothedEAR}
+                smoothedYaw={engineState.relativeYaw ?? engineState.smoothedYaw}
+                smoothedPitch={engineState.relativePitch ?? engineState.smoothedPitch}
+                isReadingMode={engineState.isReadingMode}
+                relativePitch={engineState.relativePitch ?? engineState.smoothedPitch}
+                mar={engineState.mar}
+                gaze={{
+                  horizontal: engineState.gazeH,
+                  vertical: engineState.gazeV,
+                  isLookingAtScreen: engineState.isGazeOnScreen,
+                }}
+                isYawning={engineState.isYawning}
+              />
+
+              {/* Hardware Acceleration & Pipeline Status Info */}
+              <div className="cyber-glass rounded-xl p-3 border border-cyan-500/15 flex items-center justify-between text-xs font-mono text-slate-400">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-cyan-400" />
+                  ACCELERATION: <strong className="text-cyan-300">{delegateUsed || 'DETECTING'}</strong>
+                </span>
+                <span>468 NODES • 10 FPS REACT LOOP</span>
+              </div>
+            </motion.div>
+
+            {/* Right Column: Status Orb & Real-time Metrics (7 cols on large screens) */}
+            <motion.div variants={itemVariants} className="lg:col-span-7 flex flex-col gap-6">
+              {/* Cognitive Status Orb */}
+              <StatusOrb
+                state={engineState.state}
+                isActive={isCameraActive}
+                reasons={engineState.reasons}
+                fatigueLevel={engineState.fatigueLevel}
+              />
+
+              {/* Telemetry Metric Cards */}
+              <MetricsGrid
+                focusScore={engineState.focusScore}
+                focusStreak={engineState.focusStreak}
+                bestFocusStreak={engineState.bestFocusStreak}
+                blinkCount={engineState.blinkCount}
+                blinkRate={engineState.blinkRatePerMin}
+                avgBlinkDurationMs={(engineState.avgBlinkDurationS || 0) * 1000}
+                smoothedEAR={engineState.smoothedEAR}
+                earThreshold={engineState.earThreshold}
+                smoothedYaw={engineState.relativeYaw ?? engineState.smoothedYaw}
+                smoothedPitch={engineState.relativePitch ?? engineState.smoothedPitch}
+                timeline={engineState.timeline}
+                totalActiveTime={engineState.totalActiveTime}
+                perclos={engineState.perclos}
+                microsleepDetected={engineState.isMicrosleep}
+                yawnCount10m={engineState.sessionYawnCount}
+                isYawning={engineState.isYawning}
+                mar={engineState.mar}
+                gaze={{
+                  horizontal: engineState.gazeH,
+                  vertical: engineState.gazeV,
+                  isLookingAtScreen: engineState.isGazeOnScreen,
+                  isDistracted: engineState.isGazeDistracted,
+                }}
+                isReadingMode={engineState.isReadingMode}
+              />
+            </motion.div>
+          </div>
+        )}
       </motion.div>
     </main>
   );

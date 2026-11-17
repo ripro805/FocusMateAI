@@ -17,6 +17,17 @@ ALLOWED_SETTINGS_KEYS = {
     'language',
     'readingMode',
     'privacyMode',
+    # Module 5 Pomodoro & Gamification settings
+    'pomodoroPreset',
+    'pomodoroCustom',
+    'pomodoroAutoStartBreaks',
+    'pomodoroAutoStartFocus',
+    'pomodoroBreakChime',
+    'keepScreenAwake',
+    'eyeExerciseTips',
+    'questsEnabled',
+    'showStreakOnHeader',
+    'shareCardIncludeName',
 }
 
 

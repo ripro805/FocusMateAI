@@ -13,10 +13,11 @@ urlpatterns = [
     # Legacy & Health check endpoint
     path('api/', include('core.urls')),
 
-    # Module 3 REST API (v1)
+    # Module 3 & 4 & 5 REST API (v1)
     path('api/v1/', include('accounts.urls')),
     path('api/v1/', include('studies.urls')),
     path('api/v1/analytics/', include('analytics.urls')),
+    path('api/v1/gamification/', include('gamification.urls')),
 
     # OpenAPI 3 Schema & Swagger UI
     path('api/v1/schema/', SpectacularAPIView.as_view(), name='schema'),

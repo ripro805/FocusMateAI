@@ -86,6 +86,11 @@ class StudySessionDetailSerializer(serializers.ModelSerializer):
             'calibrated',
             'device_type',
             'app_version',
+            'pomodoro_run_id',
+            'pomodoro_index',
+            'planned_seconds',
+            'ended_early',
+            'breaks_taken',
             'timeline',
             'notes',
             'events',
@@ -119,6 +124,11 @@ class StudySessionListSerializer(serializers.ModelSerializer):
             'blink_count',
             'yawn_count',
             'microsleep_count',
+            'pomodoro_run_id',
+            'pomodoro_index',
+            'planned_seconds',
+            'ended_early',
+            'breaks_taken',
             'timeline',
             'notes',
             'created_at',
@@ -158,6 +168,11 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
             'calibrated',
             'device_type',
             'app_version',
+            'pomodoro_run_id',
+            'pomodoro_index',
+            'planned_seconds',
+            'ended_early',
+            'breaks_taken',
             'timeline',
             'notes',
             'events',
@@ -235,6 +250,21 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
                 'events': "A session cannot contain more than 500 recorded events."
             })
 
+        # 6. Pomodoro fields validation
+        planned = attrs.get('planned_seconds')
+        if planned is not None:
+            if planned < 300 or planned > 10800:
+                raise serializers.ValidationError({
+                    'planned_seconds': "Planned focus duration must be between 300s (5m) and 10800s (3h)."
+                })
+
+        p_idx = attrs.get('pomodoro_index')
+        if p_idx is not None:
+            if p_idx < 1 or p_idx > 50:
+                raise serializers.ValidationError({
+                    'pomodoro_index': "Pomodoro block index must be between 1 and 50."
+                })
+
         # Subject ownership check
         subject = attrs.get('subject')
         user = self.context['request'].user
@@ -256,6 +286,11 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
         focus_score = round(((focused + reading) / duration) * 100.0, 1) if duration > 0 else 0.0
         validated_data['focus_score'] = min(100.0, max(0.0, focus_score))
         validated_data['user'] = user
+
+        # Server-side recomputation of ended_early
+        planned = validated_data.get('planned_seconds')
+        if planned is not None:
+            validated_data['ended_early'] = bool(duration < (planned - 20))
 
         # Idempotent creation: check if client_id already exists for user
         client_id = validated_data['client_id']

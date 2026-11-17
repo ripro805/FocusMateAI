@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     'accounts',
     'studies',
     'analytics',
+    'gamification',
     'core',
 ]
 

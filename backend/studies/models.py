@@ -15,6 +15,12 @@ EVENT_TYPE_CHOICES = [
     ('break_suggested', 'Break Suggested'),
     ('tab_hidden', 'Browser Tab Hidden'),
     ('tab_visible', 'Browser Tab Visible'),
+    # Module 5 Pomodoro event types
+    ('pomodoro_start', 'Pomodoro Block Started'),
+    ('pomodoro_complete', 'Pomodoro Block Completed'),
+    ('break_start', 'Break Started'),
+    ('break_end', 'Break Ended'),
+    ('break_skipped', 'Break Skipped'),
 ]
 
 SENSITIVITY_CHOICES = [
@@ -109,6 +115,13 @@ class StudySession(models.Model):
     calibrated = models.BooleanField(default=False)
     device_type = models.CharField(max_length=20, choices=DEVICE_TYPE_CHOICES, default='desktop')
     app_version = models.CharField(max_length=20, default='3.0.0')
+
+    # Module 5 Pomodoro integration fields
+    pomodoro_run_id = models.UUIDField(null=True, blank=True, help_text="Links blocks into a single Pomodoro run")
+    pomodoro_index = models.PositiveIntegerField(null=True, blank=True, help_text="1-based block index")
+    planned_seconds = models.PositiveIntegerField(null=True, blank=True, help_text="Planned duration (300 to 10800 seconds)")
+    ended_early = models.BooleanField(default=False, help_text="Whether block ended prematurely")
+    breaks_taken = models.PositiveSmallIntegerField(default=0, help_text="Breaks taken in this run prior to block")
 
     # Rolling 10-second bucket timeline: 'F'=focused, 'R'=reading, 'D'=distracted, 'Z'=drowsy, 'A'=away
     timeline = models.TextField(blank=True, default='')

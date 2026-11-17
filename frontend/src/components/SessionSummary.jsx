@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
+import Confetti from './gamification/Confetti.jsx';
+import LevelBadge from './gamification/LevelBadge.jsx';
 
 function formatDuration(seconds) {
   const m = Math.floor(seconds / 60);
@@ -8,7 +10,7 @@ function formatDuration(seconds) {
   return `${m}m ${s < 10 ? '0' : ''}${s}s`;
 }
 
-export default function SessionSummary({ sessionData, onClose, onSaveNotes }) {
+export default function SessionSummary({ sessionData, onClose, onSaveNotes, onOpenShareCard }) {
   if (!sessionData) return null;
 
   const {
@@ -31,10 +33,17 @@ export default function SessionSummary({ sessionData, onClose, onSaveNotes }) {
     notes: initialNotes = '',
     subject,
     isGuest = false,
+    rewards = null,
   } = sessionData;
 
   const [notes, setNotes] = useState(initialNotes);
   const [isSaved, setIsSaved] = useState(false);
+
+  const xpEarned = rewards?.xp_earned ?? rewards?.xpEarned ?? 0;
+  const leveledUp = rewards?.leveled_up ?? rewards?.leveledUp ?? false;
+  const newLevel = rewards?.new_level ?? rewards?.newLevel;
+  const newBadges = rewards?.new_badges ?? rewards?.newBadges ?? [];
+  const isCapped = rewards?.capped ?? false;
 
   // Focus score calculation
   const focusScore =
@@ -62,6 +71,11 @@ export default function SessionSummary({ sessionData, onClose, onSaveNotes }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+      {/* Confetti if XP earned or level up or badge unlocked */}
+      {(xpEarned > 0 || leveledUp || newBadges.length > 0) && (
+        <Confetti durationMs={3500} particleCount={80} />
+      )}
+
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -85,6 +99,45 @@ export default function SessionSummary({ sessionData, onClose, onSaveNotes }) {
             ✕
           </button>
         </div>
+
+        {/* Gamification Rewards Banner */}
+        {rewards && xpEarned > 0 && (
+          <div className="mt-4 p-4 rounded-2xl bg-gradient-to-r from-cyan-950/60 via-slate-900 to-teal-950/60 border border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+            <div className="flex items-center gap-3">
+              <span className="text-3xl">⭐</span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-mono font-bold text-cyan-300">
+                    +{xpEarned} XP অর্জিত হয়েছে!
+                  </span>
+                  {isCapped && (
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-500/30">
+                      দৈনিক ক্যাপ পূরণ
+                    </span>
+                  )}
+                </div>
+                {leveledUp && newLevel && (
+                  <div className="text-xs font-mono text-amber-300 font-bold mt-0.5">
+                    🎉 LEVEL UP! নতুন লেভেল {newLevel} আনলকড!
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {newBadges.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {newBadges.map((b) => (
+                  <span
+                    key={b.code}
+                    className="px-2.5 py-1 rounded-xl bg-amber-500/20 text-amber-200 border border-amber-400/30 text-xs font-mono font-bold"
+                  >
+                    🏆 {b.name}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Hero Score & Time Stats */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
@@ -279,10 +332,19 @@ export default function SessionSummary({ sessionData, onClose, onSaveNotes }) {
         </form>
 
         {/* Action Button */}
-        <div className="mt-6 flex justify-end">
+        <div className="mt-6 flex items-center justify-between gap-3">
+          {onOpenShareCard && (
+            <button
+              type="button"
+              onClick={onOpenShareCard}
+              className="px-4 py-2.5 rounded-xl border border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/10 font-bold text-xs font-mono transition flex items-center gap-1.5"
+            >
+              <span>🎨</span> স্টাডি কার্ড শেয়ার করুন
+            </button>
+          )}
           <button
             onClick={onClose}
-            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-sm shadow-lg shadow-cyan-500/25 hover:brightness-110 active:scale-[0.98] transition"
+            className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-sm shadow-lg shadow-cyan-500/25 hover:brightness-110 active:scale-[0.98] transition ml-auto"
           >
             সম্পন্ন করুন (Done)
           </button>

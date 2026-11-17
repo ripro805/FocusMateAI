@@ -16,6 +16,11 @@ export const ALLOWED_EVENT_TYPES = new Set([
   'break_suggested',
   'tab_hidden',
   'tab_visible',
+  'pomodoro_start',
+  'pomodoro_complete',
+  'break_start',
+  'break_end',
+  'break_skipped',
 ]);
 
 const TIMELINE_MAP = {
