@@ -96,6 +96,14 @@ const BillingReturnPage = lazy(() => import('./pages/BillingReturnPage'));
 const ReceiptDetailPage = lazy(() => import('./pages/ReceiptDetailPage'));
 const MockGatewayPage = import.meta.env.DEV ? lazy(() => import('./pages/MockGatewayPage').then((m) => ({ default: m.MockGatewayPage }))) : null;
 
+// Module 12 Organization & Classroom Pages
+const OrgDashboardPage = lazy(() => import('./pages/org/OrgDashboardPage'));
+const OrgMembersPage = lazy(() => import('./pages/org/OrgMembersPage'));
+const OrgSeatsPage = lazy(() => import('./pages/org/OrgSeatsPage'));
+const ClassroomDetailPage = lazy(() => import('./pages/org/ClassroomDetailPage'));
+const ClassroomListPage = lazy(() => import('./pages/classes/ClassroomListPage'));
+const ClassroomStudentPage = lazy(() => import('./pages/classes/ClassroomStudentPage'));
+
 // Auth Lifecycle Pages
 const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
@@ -125,7 +133,7 @@ function AppContent() {
   const isParent = user?.profile?.role === 'parent';
   const { predictions } = useCoachPredictions(isAuthenticated && !isParent);
 
-  const isAppRoute = location.pathname.startsWith('/app');
+  const isAppRoute = location.pathname.startsWith('/app') || location.pathname.startsWith('/org');
 
   // Local Settings & State
   const [settings, setSettings] = useState(() => loadSettings());
@@ -1223,6 +1231,56 @@ function AppContent() {
             }
           />
         )}
+
+        {/* Module 12 Organization & Classroom Routes */}
+        <Route
+          path="/org"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <OrgDashboardPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/org/:orgId/members"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <OrgMembersPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/org/:orgId/seats"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <OrgSeatsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/org/classes/:classId"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <ClassroomDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/app/classes"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <ClassroomListPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/app/classes/:classId"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <ClassroomStudentPage />
+            </Suspense>
+          }
+        />
 
         {/* Legacy redirects */}
         <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />

@@ -144,6 +144,28 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
               <button
                 onClick={() => {
                   setIsOpen(false);
+                  window.location.href = '/app/classes';
+                }}
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+              >
+                <span>🏫</span>
+                <span>আমার ক্লাসরুম (My Classrooms)</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsOpen(false);
+                  window.location.href = '/org';
+                }}
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+              >
+                <span>🏛️</span>
+                <span>শিক্ষাপ্রতিষ্ঠান পোর্টাল (Institutions)</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsOpen(false);
                   window.location.href = '/app/billing';
                 }}
                 className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"

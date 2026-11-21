@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'gamification',
     'coach',
     'billing',
+    'orgs',
 ]
 
 MIDDLEWARE = [

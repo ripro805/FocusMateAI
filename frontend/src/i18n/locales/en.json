@@ -269,5 +269,26 @@
   "legal": {
     "refund_title": "Study Pass Refund & Cancellation Policy",
     "pricing_terms_title": "Study Pass & Pricing Terms"
+  },
+  "org": {
+    "twoFactorTitle": "Staff 2-Factor Authentication",
+    "twoFactorDesc": "To protect student privacy, viewing individual study summaries requires active 2-Factor Authentication (valid for 4 hours).",
+    "enter6DigitCode": "Enter 6-Digit Authenticator Code",
+    "verify": "Verify & Continue",
+    "needSetup2FA": "Need to set up authenticator app?",
+    "scanInApp": "Enter this secret key in Google Authenticator or 1Password:",
+    "dashboardTitle": "Institution & Classroom Portal",
+    "dashboardSubtitle": "Manage classrooms, student seat licenses, and aggregate privacy-preserving cohort reports.",
+    "createOrg": "Register Institution"
+  },
+  "consent": {
+    "tierNoneTitle": "No Data Sharing",
+    "tierNoneDesc": "You are enrolled in the class, but zero study minutes or focus scores are shared or aggregated.",
+    "tierAggregateTitle": "Cohort Aggregate Only (Recommended)",
+    "tierAggregateDesc": "Your study hours contribute to anonymous classroom totals (K ≥ 5). Teachers never see your personal name or individual sessions.",
+    "tierIndividualTitle": "Teacher Weekly Summary Allowed",
+    "tierIndividualDesc": "Your assigned teacher can view your weekly study hours and average focus score. Requires teacher 2-Factor Authentication and logs an audit record.",
+    "dialogTitle": "Classroom Privacy & Consent",
+    "dialogDesc": "FocusMate puts you in full control. Choose how your study telemetry is used in this classroom. You can change this at any time."
   }
 }
