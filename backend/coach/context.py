@@ -150,6 +150,9 @@ def build_weekly_context(analytics_overview, daily_series, hourly_series, subjec
         'language': lang,
         'phone_share_of_distraction_percent': int(round(float(analytics_overview.get('phone_share_of_distraction_percent') or 0.0) / 5.0) * 5),
         'phone_free_session_rate_percent': int(round(float(analytics_overview.get('phone_free_session_rate_percent') or 0.0) / 10.0) * 10),
+        'web_offtask_share_percent': int(round(float(analytics_overview.get('web_offtask_share_percent') or 0.0) / 5.0) * 5),
+        'web_tab_switches_per_hour_bucket': str(analytics_overview.get('web_tab_switches_per_hour_bucket') or 'low'),
+        'web_clean_session_rate_percent': int(round(float(analytics_overview.get('web_clean_session_rate_percent') or 0.0) / 10.0) * 10),
     }
 
     # Strict recursive allow-list verification

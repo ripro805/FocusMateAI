@@ -22,6 +22,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from './context/AuthContext';
 import { useSync } from './context/SyncContext';
 import { useSessionRecorder } from './hooks/useSessionRecorder';
+import { useExtension } from './hooks/useExtension';
+import { extensionBridge } from './lib/extension/bridge';
 
 // Hooks & Lib
 import { useCamera } from './hooks/useCamera';
@@ -121,6 +123,7 @@ function AppContent() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDebugOpen, setIsDebugOpen] = useState(false);
   const [fps, setFps] = useState(60);
+  const extension = useExtension();
 
   // Active Subject
   const [activeSubject, setActiveSubject] = useState(null);
@@ -255,6 +258,10 @@ function AppContent() {
       isDetectorActive: Boolean(settings.phoneDetectionEnabled) && phoneDetection.isReady,
       tracks: phoneDetection.tracks,
     },
+    web: {
+      category: extension.currentCategory,
+      allowed: false,
+    },
     onVideoFrame: phoneDetection.processFrame,
   });
 
@@ -265,6 +272,7 @@ function AppContent() {
     tick: tickRecording,
     recordEvent,
     recordBlink,
+    setWebSummary,
     stop: stopRecording,
     recoverableDraft,
     recoverDraft,
@@ -345,6 +353,24 @@ function AppContent() {
       prevPhoneAllowedRef.current = phoneDetection.allowedMode;
     }
   }, [isRecording, phoneDetection.allowedMode, recordEvent]);
+
+  // Track web off-task transitions and sync app state to companion extension
+  const prevWebCatRef = useRef(extension.currentCategory);
+  useEffect(() => {
+    if (isRecording && extension.isConnected) {
+      const prev = prevWebCatRef.current;
+      const curr = extension.currentCategory;
+      if (prev !== curr) {
+        if (curr === 'offtask') {
+          recordEvent('web_offtask_start', { category: 'offtask' });
+        } else if (prev === 'offtask') {
+          recordEvent('web_offtask_end', null);
+        }
+        prevWebCatRef.current = curr;
+      }
+      extensionBridge.updateAppState(engineState.state);
+    }
+  }, [isRecording, extension.isConnected, extension.currentCategory, engineState.state, recordEvent]);
 
   // Tab visibility change events
   useEffect(() => {
@@ -441,9 +467,19 @@ function AppContent() {
       prevMicrosleepRef.current = false;
       startAlertSession();
       startRecording(activeSubject);
+      if (extension.isConnected) {
+        extensionBridge.startSession('session-' + Date.now(), []);
+        recordEvent('extension_connected', { version: extension.version });
+      }
     },
     onEndFocusBlock: async ({ runId, blockIndex, plannedSeconds, endedEarly, breaksTaken }) => {
       stopAlertSession();
+      if (extension.isConnected) {
+        const webSummary = await extensionBridge.endSession();
+        if (webSummary) {
+          setWebSummary(webSummary);
+        }
+      }
       const result = await stopRecording();
       if (result && result.isEligible) {
         const { payload, isGuest, rewards } = await saveCompletedSession(result.data, {
@@ -495,6 +531,10 @@ function AppContent() {
         prevMicrosleepRef.current = false;
         startAlertSession();
         startRecording(activeSubject);
+        if (extension.isConnected) {
+          extensionBridge.startSession('session-' + Date.now(), []);
+          recordEvent('extension_connected', { version: extension.version });
+        }
       }
     }
   };
@@ -506,6 +546,13 @@ function AppContent() {
     } else {
       stopCamera();
       stopAlertSession();
+
+      if (extension.isConnected) {
+        const webSummary = await extensionBridge.endSession();
+        if (webSummary) {
+          setWebSummary(webSummary);
+        }
+      }
 
       const result = await stopRecording();
       if (result && result.isEligible) {
@@ -1015,6 +1062,7 @@ function AppContent() {
               onDismissSmartBreak={pomodoro.dismissSmartBreak}
               lowPower={lowPower}
               predictions={predictions}
+              extension={extension}
               onApplyAdaptivePomodoro={(mins) => {
                 try {
                   localStorage.setItem('focusmate_pomodoro_work_duration', String(mins));

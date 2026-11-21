@@ -6,6 +6,7 @@ query counts, cross-user isolation, and all rule-based insights.
 """
 import json
 import os
+import uuid
 from datetime import datetime, timedelta, time
 from zoneinfo import ZoneInfo
 
@@ -396,3 +397,63 @@ class AnalyticsAPITests(APITestCase):
         res_other = self.client.get(url, {'range': '7d'})
         self.assertEqual(res_other.status_code, status.HTTP_200_OK)
         self.assertEqual(res_other.data['phone_sessions_count'], 0)
+
+    def test_web_analytics_and_insights(self):
+        tz = ZoneInfo("Asia/Dhaka")
+        now = datetime.now(tz)
+        # Create 5 sessions on distinct days to satisfy minimum-data guard for insights
+        for i in range(5):
+            s_time = now - timedelta(days=i, hours=2)
+            StudySession.objects.create(
+                client_id=str(uuid.uuid4()) if hasattr(uuid, 'uuid4') else f'88888888-8888-8888-8888-88888888888{i}',
+                user=self.user,
+                started_at=s_time,
+                ended_at=s_time + timedelta(minutes=45),
+                duration_seconds=2700,
+                focused_seconds=1800,
+                reading_seconds=300,
+                distracted_seconds=600,
+                drowsy_seconds=0,
+                away_seconds=0,
+                web_tracking_active_seconds=2700,
+                web_study_seconds=1500,
+                web_mixed_seconds=300,
+                web_offtask_seconds=700,
+                web_neutral_seconds=100,
+                web_outside_seconds=100,
+                web_hidden_distraction_seconds=400,
+                web_allowed_seconds=60,
+                web_tab_switches=50,
+                web_offtask_episodes=4,
+                web_nudges_shown=3,
+                web_nudges_dismissed=2,
+                web_counted_as_distracted=True,
+                extension_version='1.0.0',
+                focus_score=77.8,
+                timeline='F' * 180 + 'R' * 30 + 'D' * 60,
+            )
+
+        url = reverse('analytics-web')
+        res = self.client.get(url, {'range': '30d'})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        self.assertTrue(res.data['has_data'])
+        self.assertEqual(res.data['web_sessions_count'], 5)
+        self.assertEqual(res.data['total_offtask_seconds'], 3500)
+        self.assertIn('categories', res.data)
+        self.assertEqual(len(res.data['hourly']), 24)
+        self.assertIn('trend', res.data)
+
+        # Overview should include web summary metrics
+        overview_url = reverse('analytics-overview')
+        res_ov = self.client.get(overview_url, {'range': '30d'})
+        self.assertEqual(res_ov.status_code, status.HTTP_200_OK)
+        self.assertIn('web_offtask_seconds', res_ov.data)
+        self.assertIn('web_hidden_distraction_seconds', res_ov.data)
+        self.assertEqual(res_ov.data['sessions_with_web_data'], 5)
+
+        # Insights should evaluate web rules (e.g. WEB_OFFTASK_HIGH or WEB_HIDDEN_DISTRACTION)
+        insights_url = reverse('analytics-insights')
+        res_ins = self.client.get(insights_url, {'range': '30d'})
+        self.assertEqual(res_ins.status_code, status.HTTP_200_OK)
+        codes = [ins['code'] for ins in res_ins.data]
+        self.assertTrue(any(c in ['WEB_OFFTASK_HIGH', 'WEB_HIDDEN_DISTRACTION', 'WEB_SWITCHING_HIGH'] for c in codes))

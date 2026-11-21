@@ -324,3 +324,29 @@ class GamificationServiceAndParityTests(TestCase):
         badges = evaluate_badges(all_sessions, [], None, {'current_streak': 0}, 0, 0, ZoneInfo('Asia/Dhaka'))
         unlocked = [b['code'] for b in badges if b['earned']]
         self.assertIn('PHONE_FREE_FOCUS', unlocked)
+
+    def test_clean_browser_quests_and_badges(self):
+        # Session eligible for CLEAN_BROWSER_SESSION quest, CLEAN_BROWSER (>=5), and TAB_TAMER (>=10)
+        now = datetime.now(ZoneInfo('Asia/Dhaka'))
+        user = User.objects.first()
+        for i in range(10):
+            StudySession.objects.create(
+                client_id=f'66666666-6666-6666-6666-6666666666{i:02d}',
+                user=user,
+                started_at=now - timedelta(days=i, minutes=30),
+                ended_at=now - timedelta(days=i),
+                duration_seconds=1800,
+                focused_seconds=1600,
+                distracted_seconds=200,
+                web_tracking_active_seconds=1800,
+                web_offtask_seconds=0,
+                web_tab_switches=10,
+                focus_score=90.0,
+                timeline='F' * 180,
+            )
+
+        all_sessions = list(StudySession.objects.filter(user=user).values())
+        badges = evaluate_badges(all_sessions, [], None, {'current_streak': 0}, 0, 0, ZoneInfo('Asia/Dhaka'))
+        unlocked = [b['code'] for b in badges if b['earned']]
+        self.assertIn('CLEAN_BROWSER', unlocked)
+        self.assertIn('TAB_TAMER', unlocked)

@@ -252,6 +252,52 @@ class Command(BaseCommand):
                         phone_cnt = max(1, phone_sec // 60)
                     phone_idle = prng.randint(0, 120)
 
+                # Seed web extension tracking on ~50% of sessions
+                web_active = None
+                web_study = None
+                web_mixed = None
+                web_offtask = None
+                web_neutral = None
+                web_outside = None
+                web_hidden = None
+                web_allowed = None
+                web_switches = None
+                web_episodes = None
+                web_nudges_sh = None
+                web_nudges_dis = None
+                web_counted_dist = None
+                ext_ver = None
+
+                if prng.random() < 0.5:
+                    ext_ver = "1.0.0"
+                    web_active = duration_sec
+                    if prng.random() < 0.35:
+                        web_offtask = 0
+                        web_study = int(duration_sec * prng.uniform(0.7, 0.9))
+                        web_mixed = int(duration_sec * 0.05)
+                        web_neutral = int(duration_sec * 0.05)
+                        web_outside = max(0, duration_sec - (web_study + web_mixed + web_neutral))
+                        web_hidden = 0
+                        web_allowed = 0
+                        web_switches = prng.randint(4, 15)
+                        web_episodes = 0
+                        web_nudges_sh = 0
+                        web_nudges_dis = 0
+                        web_counted_dist = False
+                    else:
+                        web_offtask = min(distracted_sec, prng.randint(30, max(45, distracted_sec)))
+                        web_study = int(duration_sec * 0.5)
+                        web_mixed = int(duration_sec * 0.1)
+                        web_neutral = int(duration_sec * 0.05)
+                        web_outside = max(0, duration_sec - (web_study + web_mixed + web_offtask + web_neutral))
+                        web_hidden = int(web_offtask * prng.uniform(0.2, 0.5))
+                        web_allowed = prng.randint(0, 60)
+                        web_switches = prng.randint(15, 45)
+                        web_episodes = max(1, web_offtask // 60)
+                        web_nudges_sh = prng.randint(1, 3)
+                        web_nudges_dis = prng.randint(0, web_nudges_sh)
+                        web_counted_dist = True
+
                 session = StudySession(
                     id=uuid.uuid4(),
                     client_id=uuid.uuid4(),
@@ -282,6 +328,20 @@ class Command(BaseCommand):
                     phone_visible_idle_seconds=phone_idle,
                     phone_allowed_seconds=phone_allowed,
                     phone_model_version=phone_ver,
+                    web_tracking_active_seconds=web_active,
+                    web_study_seconds=web_study,
+                    web_mixed_seconds=web_mixed,
+                    web_offtask_seconds=web_offtask,
+                    web_neutral_seconds=web_neutral,
+                    web_outside_seconds=web_outside,
+                    web_hidden_distraction_seconds=web_hidden,
+                    web_allowed_seconds=web_allowed,
+                    web_tab_switches=web_switches,
+                    web_offtask_episodes=web_episodes,
+                    web_nudges_shown=web_nudges_sh,
+                    web_nudges_dismissed=web_nudges_dis,
+                    web_counted_as_distracted=web_counted_dist,
+                    extension_version=ext_ver,
                     sensitivity="medium",
                     gentle_mode=False,
                     calibrated=True,
@@ -334,6 +394,22 @@ class Command(BaseCommand):
                         type="phone_end",
                         offset_seconds=end_off,
                         payload={"duration_seconds": phone_sec}
+                    ))
+
+                if web_offtask and web_offtask > 0:
+                    start_off = int(duration_sec * 0.5)
+                    end_off = min(duration_sec - 10, start_off + web_offtask)
+                    events_to_create.append(SessionEvent(
+                        session=session,
+                        type="web_offtask_start",
+                        offset_seconds=start_off,
+                        payload={"category": "offtask"}
+                    ))
+                    events_to_create.append(SessionEvent(
+                        session=session,
+                        type="web_offtask_end",
+                        offset_seconds=end_off,
+                        payload={"duration_seconds": web_offtask}
                     ))
 
                 if yawns > 0:

@@ -87,11 +87,14 @@ export function useAttentionEngine({
   onFrameData = null, // for calibration wizard sample feeding
   targetFps = null, // Module 7 Desk Stand: e.g. 10 FPS throttle
   phone = null,
+  web = null,
   onVideoFrame = null,
 }) {
   const engineRef = useRef(new AttentionEngine());
   const phoneRef = useRef(phone);
   phoneRef.current = phone;
+  const webRef = useRef(web);
+  webRef.current = web;
   const rafIdRef = useRef(null);
   const timeoutIdRef = useRef(null);
   const lastFrameTimeRef = useRef(0);
@@ -307,7 +310,7 @@ export function useAttentionEngine({
 
     // Update Attention Engine
     const snapshot = engineRef.current.update(
-      { ear, yaw, pitch, mar, landmarks, faceFound, phone: phoneRef.current },
+      { ear, yaw, pitch, mar, landmarks, faceFound, phone: phoneRef.current, web: webRef.current },
       timestamp
     );
 

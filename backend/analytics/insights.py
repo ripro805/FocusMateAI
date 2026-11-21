@@ -386,6 +386,101 @@ def generate_insights(data: dict) -> list:
                 'suggestion': 'SUGGEST_FOCUS_PREP_FOR_SUBJECT',
             })
 
+    # 17. Rule: WEB_OFFTASK_HIGH
+    web_offtask_sec = data.get('web_offtask_seconds', 0)
+    sessions_with_web = data.get('sessions_with_web_data', 0)
+    if sessions_with_web >= 3 and total_seconds >= 600 and web_offtask_sec >= 600:
+        web_offtask_share = (web_offtask_sec / total_seconds) * 100
+        if web_offtask_share >= 20.0:
+            insights.append({
+                'code': 'WEB_OFFTASK_HIGH',
+                'severity': 'warning',
+                'params': {
+                    'web_offtask_share': round(web_offtask_share, 1),
+                    'web_offtask_seconds': web_offtask_sec,
+                    'study_seconds': total_seconds,
+                },
+                'confidence': min(1.0, round(web_offtask_sec / 1800.0, 2)),
+                'suggestion': 'SUGGEST_USE_EXTENSION_PAUSE_OR_ALLOWLIST',
+            })
+
+    # 18. Rule: WEB_HIDDEN_DISTRACTION
+    web_hidden_sec = data.get('web_hidden_distraction_seconds', 0)
+    if sessions_with_web >= 3 and web_hidden_sec >= 300:
+        hidden_share = round((web_hidden_sec / total_seconds * 100), 1) if total_seconds > 0 else 0.0
+        insights.append({
+            'code': 'WEB_HIDDEN_DISTRACTION',
+            'severity': 'warning',
+            'params': {
+                'web_hidden_distraction_seconds': web_hidden_sec,
+                'hidden_distraction_share': hidden_share,
+            },
+            'confidence': min(1.0, round(web_hidden_sec / 900.0, 2)),
+            'suggestion': 'SUGGEST_ENABLE_NUDGES_FOR_HIDDEN_DISTRACTION',
+        })
+
+    # 19. Rule: WEB_SWITCHING_HIGH
+    web_switches_per_hour = data.get('web_tab_switches_per_study_hour', 0.0)
+    if sessions_with_web >= 3 and total_seconds >= 3600 and web_switches_per_hour >= 40.0:
+        insights.append({
+            'code': 'WEB_SWITCHING_HIGH',
+            'severity': 'warning',
+            'params': {
+                'tab_switches_per_hour': round(web_switches_per_hour, 1),
+            },
+            'confidence': 0.85,
+            'suggestion': 'SUGGEST_SINGLE_TAB_FOCUS',
+        })
+
+    # 20. Rule: WEB_IMPROVING
+    prev_web_offtask = prev_data.get('web_offtask_seconds') if prev_data else None
+    if prev_web_offtask is not None and prev_web_offtask > 0 and web_offtask_sec is not None:
+        if web_offtask_sec < prev_web_offtask:
+            reduc = round((prev_web_offtask - web_offtask_sec) / prev_web_offtask * 100, 1)
+            if reduc >= 25.0:
+                insights.append({
+                    'code': 'WEB_IMPROVING',
+                    'severity': 'positive',
+                    'params': {
+                        'current_offtask_seconds': web_offtask_sec,
+                        'previous_offtask_seconds': prev_web_offtask,
+                        'reduction_pct': reduc,
+                    },
+                    'confidence': 0.85,
+                    'suggestion': 'SUGGEST_KEEP_UP_CLEAN_BROWSING',
+                })
+
+    # 21. Rule: CLEAN_BROWSER_STREAK
+    clean_browser_sessions = data.get('clean_browser_sessions', 0)
+    if clean_browser_sessions >= 3:
+        insights.append({
+            'code': 'CLEAN_BROWSER_STREAK',
+            'severity': 'positive',
+            'params': {
+                'clean_browser_sessions': clean_browser_sessions,
+            },
+            'confidence': 0.9,
+            'suggestion': 'SUGGEST_CELEBRATE_CLEAN_BROWSING',
+        })
+
+    # 22. Rule: WEB_TIME_WINDOW
+    web_hourly = data.get('web_hourly', [])
+    if web_hourly and len(web_hourly) == 24 and web_offtask_sec >= 600:
+        peak_h = max(range(24), key=lambda h: web_hourly[h].get('offtask_seconds', 0))
+        peak_sec = web_hourly[peak_h].get('offtask_seconds', 0)
+        if peak_sec >= (web_offtask_sec * 0.3):
+            insights.append({
+                'code': 'WEB_TIME_WINDOW',
+                'severity': 'info',
+                'params': {
+                    'start_hour': peak_h,
+                    'end_hour': (peak_h + 1) % 24,
+                    'offtask_seconds': peak_sec,
+                },
+                'confidence': 0.85,
+                'suggestion': 'SUGGEST_STRICTER_NUDGES_IN_WINDOW',
+            })
+
     # Sort insights: warning (priority 0) > positive (priority 1) > info (priority 2), then by confidence desc
     severity_order = {'warning': 0, 'positive': 1, 'info': 2}
     insights.sort(key=lambda x: (severity_order.get(x['severity'], 3), -x.get('confidence', 0)))

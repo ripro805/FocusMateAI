@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusMate Companion</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="popup-container">
+    <header class="header">
+      <div class="brand">
+        <span class="logo-dot"></span>
+        <span class="brand-name">FocusMate Companion</span>
+      </div>
+      <span id="status-pill" class="status-pill standby">Standby</span>
+    </header>
+
+    <div class="site-card">
+      <div class="site-header">
+        <span class="current-label">Current Site</span>
+        <span id="current-category" class="category-pill neutral">Neutral</span>
+      </div>
+      <div id="current-domain" class="current-domain">localhost</div>
+      <div class="action-row">
+        <button id="btn-allow" class="btn btn-secondary btn-sm" title="Allow for current session">Allow for Session</button>
+        <button id="btn-ignore" class="btn btn-secondary btn-sm" title="Never track this domain">Ignore Site</button>
+      </div>
+    </div>
+
+    <div class="stats-card">
+      <div class="section-title">Session Web Time</div>
+      <div class="time-grid">
+        <div class="time-item">
+          <span class="label">Study</span>
+          <span id="time-study" class="val text-success">0m</span>
+        </div>
+        <div class="time-item">
+          <span class="label">Mixed</span>
+          <span id="time-mixed" class="val text-warning">0m</span>
+        </div>
+        <div class="time-item">
+          <span class="label">Off-Task</span>
+          <span id="time-offtask" class="val text-danger">0m</span>
+        </div>
+        <div class="time-item">
+          <span class="label">Switches</span>
+          <span id="stat-switches" class="val">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="top-sites-section">
+      <div class="section-title">Top Visited Sites</div>
+      <ul id="top-sites-list" class="top-sites-list">
+        <li class="empty-text">No browsing activity in this session.</li>
+      </ul>
+    </div>
+
+    <footer class="footer">
+      <button id="btn-snooze" class="btn-link">Snooze 5m</button>
+      <button id="btn-options" class="btn-link">Settings</button>
+    </footer>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

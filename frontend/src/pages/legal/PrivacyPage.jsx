@@ -32,6 +32,15 @@ export default function PrivacyPage() {
       purpose: 'Helping students stay focused by gently noting phone usage in webcam view (opt-in only)',
     },
     {
+      category: 'Browser Companion Extension',
+      description: 'Domain-level eTLD+1 categories (study, mixed, offtask, neutral) during active study sessions only',
+      storedWhere: 'Local Extension Storage (Aggregated category seconds in IndexedDB/PostgreSQL)',
+      sentToBackend: 'Category seconds and episode counts only (NO domain names, NO URLs, NO browsing history)',
+      sentToLlm: 'Weekly aggregate percentages only (with explicit consent)',
+      retention: 'Extension local history purged after 30 days; session aggregates kept until account deletion',
+      purpose: 'Helping students detect off-task web distractions during study sessions; strictly zero network outbound calls (CSP connect-src none)',
+    },
+    {
       category: 'Personal Calibration Profile',
       description: 'Personalized numerical thresholds (e.g. baseline EAR=0.29, baseline MAR=0.18)',
       storedWhere: 'IndexedDB (Guest) / PostgreSQL (User)',

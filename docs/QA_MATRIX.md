@@ -39,28 +39,32 @@ This document defines the browser, operating system, device hardware, and automa
 FocusMate AI maintains a multi-layered automated test suite spanning unit, integration, and end-to-end specifications:
 
 ### Backend Test Suite (Django / DRF)
-- **Total Tests:** 78
+- **Total Tests:** 86
 - **Pass Rate:** 100%
 - **Coverage Areas:**
   - `accounts`: User authentication, HttpOnly refresh cookies, CSRF validation, email verification token signing & verification, password reset enumeration-resistance, brute-force lockout, device session management, IDOR isolation.
-  - `analytics`: Daily/weekly focus aggregation, streak calculation, hourly distribution, session timeline segmentation.
-  - `gamification`: XP rewards, level curves, badge unlocks, daily quest progression.
-  - `coach`: AI debrief generation, crisis keyword pre-filtering, LLM fallback to rule-based debriefs, email verification gating.
-  - `studies`: StudySession and SessionEvent creation, bulk ingest, validation filters.
-  - `core`: Liveness (`/api/health/`), readiness (`/api/ready/`), version info, remote configuration, client error deduplication, detection feedback telemetry, RBAC on ops statistics.
+  - `analytics`: Daily/weekly focus aggregation, streak calculation, hourly distribution, session timeline segmentation, web distraction analytics (`/api/v1/analytics/web/`), 6 deterministic web insights.
+  - `gamification`: XP rewards, level curves, badge unlocks, daily quest progression, `CLEAN_BROWSER_SESSION` quest, `CLEAN_BROWSER` and `TAB_TAMER` badges.
+  - `coach`: AI debrief generation, crisis keyword pre-filtering, LLM fallback to rule-based debriefs, email verification gating, web allowlist context filtering.
+  - `studies`: StudySession and SessionEvent creation, bulk ingest, validation filters, web accounting duration caps and strict domain privacy rejection (400 on domain payloads).
+  - `core`: Liveness (`/api/health/`), readiness (`/api/ready/`), version info, remote configuration (`extension_enabled`, `min_extension_version`), client error deduplication, detection feedback telemetry, RBAC on ops statistics.
 
-### Frontend Test Suite (Vitest)
-- **Total Tests:** 101
+### Frontend & Extension Test Suite (Vitest)
+- **Total Tests:** 149
 - **Pass Rate:** 100%
 - **Coverage Areas:**
-  - `attentionEngine`: EAR/MAR computation, PERCLOS sliding-window metrics, iris gaze tracking, reading mode suppression, FPS independence.
+  - `attentionEngine`: EAR/MAR computation, PERCLOS sliding-window metrics, iris gaze tracking, reading mode suppression, FPS independence, web distraction priority.
   - `calibration`: Baseline normalization, neutral pitch/yaw calculation, threshold derivation.
   - `alertManager`: Alert levels (1-3), escalation cooldowns, gentle mode audio suppression.
   - `pomodoro`: Focus/break phase transitions, auto-session slicing, notification triggers.
-  - `analytics parity`: 100% mathematical parity between server-side Python aggregates and IndexedDB client-side JavaScript aggregates.
+  - `analytics parity`: 100% mathematical parity between server-side Python aggregates and IndexedDB client-side JavaScript aggregates (including `computeWebAnalytics`).
   - `gamification parity`: Identical level curves and badge achievements for guest mode and authenticated users.
   - `syncQueue`: Offline queueing, exponential backoff, retry logic.
-  - `i18n`: Comprehensive Bengali/English string matching and locale switching.
+  - `i18n`: Comprehensive Bengali/English string matching and locale switching (163 keys).
+  - `extension/domain`: eTLD+1 extraction, multi-part ccTLD handling (`.com.bd`, `.edu.bd`, `.co.uk`, etc.), internal browser URL filtering.
+  - `extension/accounting`: Gap clamping, interval slicing, allowed mode transitions, idle purge (30-day retention).
+  - `extension/nudges`: Badging, desktop notifications, interstitial pause cooldowns.
+  - `extension/zero-network`: Static scan verifying 0 external network calls and `connect-src 'none'` CSP compliance.
 
 ### End-to-End Suite (Playwright)
 - **Browser:** Chromium (Desktop & Mobile emulation)

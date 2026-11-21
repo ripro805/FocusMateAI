@@ -1,8 +1,8 @@
-# FocusMate AI 🧠⚡ (Production Ready - Module 8)
+# FocusMate AI 🧠⚡ (Production Ready - Module 10)
 
 > **"Your AI study mate that keeps you awake and focused."**
 
-FocusMate AI is a production-ready, real-time attention, drowsiness, and fatigue detection web application designed specifically for students. It monitors focus, posture, and alertness during study sessions, provides smart, non-annoying cognitive feedback, seamlessly integrates with a Pomodoro timer, saves study history securely, delivers deep visual study analytics, rewards consistent effort through a healthy gamification layer, provides private AI coaching debriefs, and runs completely offline as an installable PWA.
+FocusMate AI is a production-ready, real-time attention, drowsiness, and fatigue detection web application designed specifically for students. It monitors focus, posture, and alertness during study sessions, provides smart, non-annoying cognitive feedback, seamlessly integrates with a Pomodoro timer, saves study history securely, delivers deep visual study analytics, rewards consistent effort through a healthy gamification layer, provides private AI coaching debriefs, runs completely offline as an installable PWA, and includes a zero-network Chrome/Edge companion extension to combat digital web distractions.
 
 ---
 
@@ -10,13 +10,16 @@ FocusMate AI is a production-ready, real-time attention, drowsiness, and fatigue
 
 - **100% On-Device Vision Engine:** Video, camera frames, and facial landmarks **NEVER leave your browser RAM**.
 - **Zero Third-Party Trackers:** No runtime Google Analytics, Meta Pixel, Hotjar, or external CDN scripts embedded.
+- **Zero-Network Browser Extension:** The companion extension operates under `connect-src 'none'`. It makes zero outbound network requests and cannot send browsing data anywhere.
+- **Domain-Level Privacy:** Only eTLD+1 domains are categorized locally. Full URLs, paths, search queries, page titles, and form inputs are never accessed, captured, or stored.
+- **Strict Server Privacy Boundary:** The Django REST API strictly forbids domain names; any payload containing domain or URL fields is immediately rejected with a 400 validation error. Only aggregate durations and event counts are recorded.
 - **Privacy-Gated AI Coaching:** Coach debrief prompts strip all student names, emails, raw questions, and facial coordinates before contacting LLMs.
 - **PII-Free Logging:** Server logs mask client IP addresses (SHA-256 hashed prefix) and redact authorization tokens and request payloads.
 - **COPPA & Minor Protection:** Minimum age verification (13+) enforced at registration; under-13 usage supported under parent-supervised guest mode.
 
 ---
 
-## ✨ Features & Capabilities (Modules 1–8)
+## ✨ Features & Capabilities (Modules 1–10)
 
 1. **In-Browser Vision Detection (Modules 1 & 2):**
    - MediaPipe FaceLandmarker running on WebAssembly & WebGL.
@@ -59,6 +62,13 @@ FocusMate AI is a production-ready, real-time attention, drowsiness, and fatigue
    - "Phone Allowed" temporary exemption modes for music, calls, study timers, or emergencies.
    - Deep analytics (hour-by-hour breakdown, subject links) and phone-free quests & badges (`PHONE_FREE_FOCUS`, `POCKET_PRO`).
    - Architectural isolation: Phone usage data is strictly forbidden from circles, public leaderboards, parent reports, and share cards.
+9. **Companion Browser Extension (Module 10):**
+   - Standalone Manifest V3 Chrome & Edge extension (`extension/`) to gently combat off-task web distraction.
+   - **Zero-Network Invariant:** Hardened `connect-src 'none'` CSP; guaranteed 0 outbound network requests.
+   - **Local Accounting & Nudges:** Gap-clamped active tab accounting, subtle badge status, gentle desktop notifications, and a reflective pause interstitial with configurable snooze/take-a-break actions.
+   - **Attention Engine Integration:** Correlates background web tab activity with camera gaze state to detect hidden off-task distractions.
+   - **Web Analytics & Parity:** Server `/api/v1/analytics/web/` endpoint and IndexedDB `computeWebAnalytics` client engine providing deep off-task ratios, top domains, switching rates, and deterministic insights.
+   - **Gamification Rewards:** Quests (`CLEAN_BROWSER_SESSION`) and badges (`CLEAN_BROWSER`, `TAB_TAMER`) rewarding disciplined browsing without punitive deductions.
 
 ---
 
@@ -70,18 +80,25 @@ FocusMateAI/
 │   ├── config/settings/       # Split settings: base.py, dev.py, test.py, prod.py
 │   ├── accounts/              # Custom user, device sessions, verification & reset tokens
 │   ├── core/                  # Ops probes, AppConfig, client errors, feedback, middleware
-│   ├── studies/               # Study sessions, discrete events, ingest API
-│   ├── analytics/             # Server aggregates, chronotypes, parity tests
+│   ├── studies/               # Study sessions, discrete events, ingest API, web accounting
+│   ├── analytics/             # Server aggregates, chronotypes, web analytics, insights
 │   ├── gamification/          # XP, levels, streaks, badges, daily quests
 │   ├── coach/                 # AI Coach provider adapter, safety pre-filter
 │   ├── Dockerfile             # Multi-stage production container (UID 10001 non-root)
 │   └── requirements.txt
+├── extension/                 # Chrome/Edge Manifest V3 Companion Extension
+│   ├── manifest.json          # MV3 manifest with connect-src 'none' & externally_connectable
+│   ├── src/background/        # Service worker, eTLD+1 domain parsing, accounting, nudges
+│   ├── src/popup/             # Quick status popup with toggle & stats
+│   ├── src/options/           # Category overrides, whitelist, retention & data purge
+│   ├── src/interstitial/      # Gentle pause screen on prolonged off-task browsing
+│   └── test/                  # Extension test suite & zero-network static scanner
 ├── frontend/
 │   ├── src/
-│   │   ├── components/        # Cockpit, Pomodoro, alerts, feedback, device sessions
+│   │   ├── components/        # Cockpit, Pomodoro, alerts, feedback, extension UI cards
 │   │   ├── pages/             # LandingPage, Cockpit, Dashboard, Achievements, Legal
-│   │   ├── lib/               # Attention engine, calibration, analytics, gamification
-│   │   └── hooks/             # Attention engine, camera lifecycle, wake lock
+│   │   ├── lib/               # Attention engine, calibration, analytics, extension bridge
+│   │   └── hooks/             # Attention engine, camera lifecycle, useExtension
 │   ├── e2e/                   # Playwright end-to-end specifications
 │   ├── vercel.json            # Strict CSP, security headers, SPA rewrite rules
 │   └── vite.config.js         # Manual chunks, PWA service worker, visualizer
@@ -136,6 +153,13 @@ npm install
 npm run dev
 ```
 
+### 4. Extension Setup (Chrome / Edge)
+1. Open `chrome://extensions` (or `edge://extensions`) in your browser.
+2. Enable the **Developer mode** toggle in the top-right corner.
+3. Click **Load unpacked** and select the `FocusMateAI/extension` folder.
+4. Pin the **FocusMate Companion** icon to your toolbar.
+5. In FocusMate AI Web app (http://localhost:5173), navigate to **Settings > Browser Companion** to verify handshake connection.
+
 ---
 
 ## 🧪 Testing & Verification
@@ -144,16 +168,25 @@ npm run dev
 ```bash
 python backend/manage.py test accounts analytics coach gamification studies core --settings=config.settings.test
 ```
-*Result: 78 tests passed, 0 failures (100% pass rate).*
+*Result: 86 tests passed, 0 failures (100% pass rate).*
 
-### Run Frontend Unit Tests
+### Run Frontend & Extension Test Suite
 ```bash
 npm --prefix frontend run test -- --run
 ```
-*Result: 101 tests passed across 20 suites (100% pass rate).*
+*Result: 149 tests passed across 31 suites (including extension unit & zero-network tests, 100% pass rate).*
+
+### Verify Zero-Network Extension Invariant
+```bash
+npx vitest run extension/test/zeroNetworkScan.test.js
+```
+*Result: 0 network calls (fetch/XHR/WebSocket/external CDN), CSP `connect-src 'none'` verified.*
 
 ### Run Quality & Performance Gates
 ```bash
+# Check i18n key consistency
+npm --prefix frontend run i18n:check
+
 # Build frontend distribution
 npm --prefix frontend run build
 
@@ -178,6 +211,7 @@ node scripts/loadtest/rest_smoke.mjs --url http://127.0.0.1:8000 --concurrency 1
 
 - **Backend on Render:** Connect repository to Render Blueprints using `render.yaml`.
 - **Frontend on Vercel:** Connect `frontend/` directory to Vercel using `vercel.json`.
+- **Extension on Chrome Web Store / Edge Add-ons:** See [docs/EXTENSION_PUBLISH_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/EXTENSION_PUBLISH_BANGLA.md) for automated packaging and submission steps.
 - **Docker Compose:** Spin up a complete prod-like environment locally:
   ```bash
   docker compose -f docker-compose.prod-like.yml up --build
@@ -189,6 +223,8 @@ For detailed step-by-step instructions in Bengali, see [docs/DEPLOY_GUIDE_BANGLA
 
 ## 📚 Documentation Index
 
+- [docs/MODULE_10_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/MODULE_10_BANGLA.md) — Chrome/Edge Companion Extension technical architecture & guide in Bengali.
+- [docs/EXTENSION_PUBLISH_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/EXTENSION_PUBLISH_BANGLA.md) — Packaging and publishing manual for Chrome Web Store & Edge Add-ons.
 - [docs/MODULE_8_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/MODULE_8_BANGLA.md) — Complete Module 8 technical architecture and implementation in Bengali.
 - [docs/DEPLOY_GUIDE_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/DEPLOY_GUIDE_BANGLA.md) — Production deployment guide for Render and Vercel.
 - [docs/RUNBOOK.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/RUNBOOK.md) — Operations, incident response playbooks, and disaster recovery.

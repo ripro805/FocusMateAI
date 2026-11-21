@@ -1,0 +1,50 @@
+{
+  "extension_name": {
+    "message": "FocusMate Companion",
+    "description": "Name of the extension"
+  },
+  "extension_description": {
+    "message": "Privacy-first browser companion for FocusMate AI. Nudges you away from off-task sites during study sessions.",
+    "description": "Description of the extension"
+  },
+  "status_active": {
+    "message": "Session Active",
+    "description": "Status when study session is active"
+  },
+  "status_idle": {
+    "message": "Standby (No Active Session)",
+    "description": "Status when no session is running"
+  },
+  "status_paused": {
+    "message": "Tracking Paused",
+    "description": "Status when tracking is paused"
+  },
+  "status_break": {
+    "message": "Break Time",
+    "description": "Status during Pomodoro break"
+  },
+  "btn_allow_for_session": {
+    "message": "Allow for this session",
+    "description": "Button to allow current site"
+  },
+  "btn_ignore_site": {
+    "message": "Never track this site",
+    "description": "Button to ignore current site"
+  },
+  "btn_open_options": {
+    "message": "Extension Settings",
+    "description": "Link to options page"
+  },
+  "badge_warn": {
+    "message": "OFF",
+    "description": "Badge text for off-task sites"
+  },
+  "nudge_offtask_title": {
+    "message": "FocusMate: Mindful Check-in",
+    "description": "Title for nudge notification"
+  },
+  "nudge_offtask_body": {
+    "message": "You're browsing an off-task site during your study session. Ready to get back to focus?",
+    "description": "Body for nudge notification"
+  }
+}

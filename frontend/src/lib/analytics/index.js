@@ -804,3 +804,111 @@ export function computePhoneAnalytics(sessions = [], rangeStr = '30d', subjectId
     trend,
   };
 }
+
+export function computeWebAnalytics(sessions = [], rangeStr = '30d', subjectId = null, tz = 'Asia/Dhaka') {
+  const { start, end } = parseDateRange(rangeStr, tz);
+  const currentSessions = filterSessions(sessions, start, end, subjectId);
+  const webSessions = currentSessions.filter((s) => s.web_tracking_active_seconds !== null && s.web_tracking_active_seconds !== undefined);
+
+  const hasData = webSessions.length > 0;
+  const totalTrackingSeconds = webSessions.reduce((acc, s) => acc + (s.web_tracking_active_seconds || 0), 0);
+  const totalStudySeconds = webSessions.reduce((acc, s) => acc + (s.web_study_seconds || 0), 0);
+  const totalOfftaskSeconds = webSessions.reduce((acc, s) => acc + (s.web_offtask_seconds || 0), 0);
+  const totalMixedSeconds = webSessions.reduce((acc, s) => acc + (s.web_mixed_seconds || 0), 0);
+  const totalNeutralSeconds = webSessions.reduce((acc, s) => acc + (s.web_neutral_seconds || 0), 0);
+  const totalOutsideSeconds = webSessions.reduce((acc, s) => acc + (s.web_outside_seconds || 0), 0);
+  const totalHiddenSeconds = webSessions.reduce((acc, s) => acc + (s.web_hidden_distraction_seconds || 0), 0);
+  const totalAllowedSeconds = webSessions.reduce((acc, s) => acc + (s.web_allowed_seconds || 0), 0);
+  const totalSwitches = webSessions.reduce((acc, s) => acc + (s.web_tab_switches || 0), 0);
+  const totalEpisodes = webSessions.reduce((acc, s) => acc + (s.web_offtask_episodes || 0), 0);
+  const totalNudgesShown = webSessions.reduce((acc, s) => acc + (s.web_nudges_shown || 0), 0);
+  const totalNudgesDismissed = webSessions.reduce((acc, s) => acc + (s.web_nudges_dismissed || 0), 0);
+
+  const totalStudyAll = webSessions.reduce((acc, s) => acc + (s.duration_seconds || 0), 0);
+  const offtaskSharePct = totalStudyAll > 0 ? Number(((totalOfftaskSeconds / totalStudyAll) * 100).toFixed(1)) : 0.0;
+  const hiddenDistractionSharePct = totalStudyAll > 0 ? Number(((totalHiddenSeconds / totalStudyAll) * 100).toFixed(1)) : 0.0;
+  const tabSwitchesPerHour = totalStudyAll > 0 ? Number(((totalSwitches / (totalStudyAll / 3600)).toFixed(1))) : 0.0;
+
+  const cleanBrowserSessions = webSessions.filter((s) => (s.web_tracking_active_seconds || 0) > 0 && (s.web_offtask_seconds || 0) === 0).length;
+  const cleanBrowserRate = webSessions.length > 0 ? Number(((cleanBrowserSessions / webSessions.length) * 100).toFixed(1)) : 0.0;
+
+  const hourly = Array.from({ length: 24 }, (_, h) => ({ hour: h, offtask_seconds: 0, sessions: 0 }));
+  const subjectMap = {};
+
+  for (const s of webSessions) {
+    const subId = s.subject_id || (s.subject ? s.subject.id : 0) || 0;
+    const subName = s.subject_name || (s.subject ? s.subject.name : 'Unassigned') || 'Unassigned';
+    if (!subjectMap[subId]) {
+      subjectMap[subId] = { subject_id: subId, subject_name: subName, offtask_seconds: 0, study_seconds: 0 };
+    }
+    subjectMap[subId].offtask_seconds += s.web_offtask_seconds || 0;
+    subjectMap[subId].study_seconds += s.duration_seconds || 0;
+
+    const startH = new Date(s.started_at).getHours();
+    hourly[startH].offtask_seconds += s.web_offtask_seconds || 0;
+    hourly[startH].sessions += 1;
+  }
+
+  const bySubject = Object.values(subjectMap).map((sm) => ({
+    subject_id: sm.subject_id,
+    subject_name: sm.subject_name,
+    offtask_rate_pct: sm.study_seconds > 0 ? Number(((sm.offtask_seconds / sm.study_seconds) * 100).toFixed(1)) : 0.0,
+    offtask_seconds: sm.offtask_seconds,
+  })).sort((a, b) => b.offtask_rate_pct - a.offtask_rate_pct);
+
+  const dailyMap = {};
+  for (const s of webSessions) {
+    const dStr = getLocalDate(s.started_at, tz);
+    if (!dailyMap[dStr]) dailyMap[dStr] = { offtask_seconds: 0, study_seconds: 0, hidden_seconds: 0 };
+    dailyMap[dStr].offtask_seconds += s.web_offtask_seconds || 0;
+    dailyMap[dStr].study_seconds += s.duration_seconds || 0;
+    dailyMap[dStr].hidden_seconds += s.web_hidden_distraction_seconds || 0;
+  }
+
+  const trend = Object.keys(dailyMap).sort().map((d) => {
+    const sSec = dailyMap[d].study_seconds;
+    const offSec = dailyMap[d].offtask_seconds;
+    const hidSec = dailyMap[d].hidden_seconds;
+    return {
+      date: d,
+      offtask_rate_pct: sSec > 0 ? Number(((offSec / sSec) * 100).toFixed(1)) : 0.0,
+      offtask_minutes: Number((offSec / 60).toFixed(1)),
+      hidden_distraction_minutes: Number((hidSec / 60).toFixed(1)),
+    };
+  });
+
+  return {
+    has_data: hasData,
+    approximate: false,
+    web_sessions_count: webSessions.length,
+    sessions_without_web_data: currentSessions.length - webSessions.length,
+    total_tracking_seconds: totalTrackingSeconds,
+    total_study_seconds: totalStudySeconds,
+    total_offtask_seconds: totalOfftaskSeconds,
+    total_mixed_seconds: totalMixedSeconds,
+    total_neutral_seconds: totalNeutralSeconds,
+    total_outside_seconds: totalOutsideSeconds,
+    total_hidden_distraction_seconds: totalHiddenSeconds,
+    total_allowed_seconds: totalAllowedSeconds,
+    total_tab_switches: totalSwitches,
+    total_offtask_episodes: totalEpisodes,
+    total_nudges_shown: totalNudgesShown,
+    total_nudges_dismissed: totalNudgesDismissed,
+    offtask_share_pct: offtaskSharePct,
+    hidden_distraction_share_pct: hiddenDistractionSharePct,
+    tab_switches_per_hour: tabSwitchesPerHour,
+    clean_browser_sessions: cleanBrowserSessions,
+    clean_browser_rate: cleanBrowserRate,
+    categories: {
+      study_seconds: totalStudySeconds,
+      mixed_seconds: totalMixedSeconds,
+      offtask_seconds: totalOfftaskSeconds,
+      neutral_seconds: totalNeutralSeconds,
+      outside_seconds: totalOutsideSeconds,
+      allowed_seconds: totalAllowedSeconds,
+    },
+    hourly,
+    by_subject: bySubject,
+    trend,
+  };
+}

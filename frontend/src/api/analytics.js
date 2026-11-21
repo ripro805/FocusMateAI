@@ -71,3 +71,9 @@ export async function getPhoneAnalytics(range = '30d', subject = null) {
   if (subject !== null && subject !== undefined) query.append('subject', subject);
   return await apiFetch(`/api/v1/analytics/phone/?${query.toString()}`);
 }
+
+export async function getWebAnalytics(range = '30d', subject = null) {
+  const query = new URLSearchParams({ range });
+  if (subject !== null && subject !== undefined) query.append('subject', subject);
+  return await apiFetch(`/api/v1/analytics/web/?${query.toString()}`);
+}

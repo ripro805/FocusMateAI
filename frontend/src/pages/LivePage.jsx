@@ -15,6 +15,7 @@ import DraftRecoveryPrompt from '../components/DraftRecoveryPrompt';
 import PomodoroPanel from '../components/pomodoro/PomodoroPanel';
 import BreakScreen from '../components/pomodoro/BreakScreen';
 import PhoneFramingGuide from '../components/deskstand/PhoneFramingGuide';
+import { WebStatusChip } from '../components/extension/WebStatusChip';
 import { useT } from '../i18n/I18nContext';
 
 export default function LivePage({
@@ -53,6 +54,7 @@ export default function LivePage({
   onApplyAdaptivePomodoro = null,
   phoneDetection = null,
   onTogglePhone = null,
+  extension = null,
 }) {
   const t = useT();
   const [showFramingGuide, setShowFramingGuide] = useState(false);
@@ -190,6 +192,15 @@ export default function LivePage({
               <span>📐</span>
               <span className="hidden sm:inline">{t('low_power.phone_guide_title')}</span>
             </button>
+
+            {/* Web Companion Status Chip */}
+            {extension && extension.isConnected && (
+              <WebStatusChip
+                category={extension.currentCategory}
+                isTracking={isCameraActive}
+                onAllowCurrentSite={() => extension.allowDomain()}
+              />
+            )}
           </div>
 
           {/* Adaptive Pomodoro Chip from Coach */}

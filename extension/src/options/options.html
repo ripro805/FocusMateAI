@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusMate Companion - Settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div class="options-container">
+    <header class="header">
+      <div class="brand">
+        <span class="logo-dot"></span>
+        <h1>FocusMate Companion Settings</h1>
+      </div>
+      <p class="subtitle">Customize site categories, gentle nudges, and local data retention. All data stays strictly on your device.</p>
+    </header>
+
+    <main class="content">
+      <!-- Nudges & Preferences -->
+      <section class="card">
+        <h2>Mindful Nudges</h2>
+        <div class="setting-row">
+          <div class="setting-info">
+            <label class="setting-title" for="pref-gentle-mode">Gentle Mode</label>
+            <p class="setting-desc">Soft, subtle alerts only. Disables interstitial pause screens.</p>
+          </div>
+          <input type="checkbox" id="pref-gentle-mode" class="toggle">
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <label class="setting-title" for="pref-notifications">Browser Notifications</label>
+            <p class="setting-desc">Shows a gentle desktop notification when off-task for more than 30s.</p>
+          </div>
+          <input type="checkbox" id="pref-notifications" class="toggle">
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <label class="setting-title" for="pref-interstitial">Pause Page Interstitial</label>
+            <p class="setting-desc">Opens a calming mindful pause screen when off-task for over 2 minutes.</p>
+          </div>
+          <input type="checkbox" id="pref-interstitial" class="toggle">
+        </div>
+      </section>
+
+      <!-- Category Manager -->
+      <section class="card">
+        <h2>Custom Domain Categories</h2>
+        <p class="card-desc">Override built-in categorizations for specific websites.</p>
+        <div class="add-row">
+          <input type="text" id="input-domain" placeholder="e.g. reddit.com" class="input-text">
+          <select id="select-category" class="select-box">
+            <option value="study">Study</option>
+            <option value="mixed">Mixed</option>
+            <option value="offtask">Off-Task</option>
+            <option value="neutral">Neutral</option>
+          </select>
+          <button id="btn-add-override" class="btn btn-primary">Add Override</button>
+        </div>
+        <ul id="override-list" class="override-list">
+          <!-- Populated dynamically -->
+        </ul>
+      </section>
+
+      <!-- Ignore List -->
+      <section class="card">
+        <h2>Ignore List</h2>
+        <p class="card-desc">Websites that FocusMate will never record or inspect under any circumstances.</p>
+        <div class="add-row">
+          <input type="text" id="input-ignore-domain" placeholder="e.g. bank.com" class="input-text">
+          <button id="btn-add-ignore" class="btn btn-secondary">Add to Ignore List</button>
+        </div>
+        <ul id="ignore-list" class="override-list">
+          <!-- Populated dynamically -->
+        </ul>
+      </section>
+
+      <!-- Privacy & Retention -->
+      <section class="card danger-card">
+        <h2>Privacy & Local Storage</h2>
+        <p class="card-desc">Extension history older than 30 days is automatically purged on startup.</p>
+        <div class="action-buttons">
+          <button id="btn-export-data" class="btn btn-secondary">Export Data (JSON)</button>
+          <button id="btn-delete-all" class="btn btn-danger">Delete All Extension Data</button>
+        </div>
+        <p id="delete-status" class="status-msg"></p>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

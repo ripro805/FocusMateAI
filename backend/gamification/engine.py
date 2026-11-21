@@ -344,6 +344,13 @@ def generate_daily_quests(user_id: Any, date_str: str) -> List[Dict[str, Any]]:
                 'target': 1,
                 'xp_reward': BONUS_QUEST,
             })
+        elif q_type == 'CLEAN_BROWSER_SESSION':
+            quests.append({
+                'code': 'CLEAN_BROWSER_SESSION',
+                'param': None,
+                'target': 1,
+                'xp_reward': BONUS_QUEST,
+            })
 
     return quests
 
@@ -395,6 +402,13 @@ def evaluate_daily_quests(
         and (s.get('phone_seconds') or 0) == 0
     )
 
+    clean_browser_session_count = sum(
+        1 for s in day_sessions
+        if s.get('duration_seconds', 0) >= 1200
+        and (s.get('web_tracking_active_seconds') or 0) >= s.get('duration_seconds', 0) * 0.9
+        and (s.get('web_offtask_seconds') or 0) <= 30
+    )
+
     for q in quests:
         q_code = q['code']
         target = q['target']
@@ -414,6 +428,8 @@ def evaluate_daily_quests(
             current = min(target, calibrated_session_count)
         elif q_code == 'PHONE_FREE_SESSION':
             current = min(target, phone_free_session_count)
+        elif q_code == 'CLEAN_BROWSER_SESSION':
+            current = min(target, clean_browser_session_count)
 
         is_completed = current >= target
         evaluated.append({
@@ -690,6 +706,34 @@ def evaluate_badges(
                     (s.get('focused_seconds', 0) + s.get('reading_seconds', 0)) / s.get('duration_seconds', 1) * 100 >= 70.0
                 ) and (s.get('phone_detection_active_seconds') or 0) >= s.get('duration_seconds', 0) * 0.9
                 and (s.get('phone_seconds') or 0) == 0
+            ]
+            current_val = len(matching)
+            earned = current_val >= target_val
+            if earned and len(matching) >= 10:
+                awarded_session_id = str(matching[9].get('id', ''))
+
+        elif code == 'CLEAN_BROWSER':
+            target_val = 1
+            matching = [
+                s for s in sessions
+                if s.get('duration_seconds', 0) >= 1500 and (
+                    (s.get('focused_seconds', 0) + s.get('reading_seconds', 0)) / s.get('duration_seconds', 1) * 100 >= 70.0
+                ) and (s.get('web_tracking_active_seconds') or 0) >= s.get('duration_seconds', 0) * 0.9
+                and (s.get('web_offtask_seconds') or 0) <= 30
+            ]
+            current_val = len(matching)
+            earned = current_val >= target_val
+            if earned:
+                awarded_session_id = str(matching[0].get('id', ''))
+
+        elif code == 'TAB_TAMER':
+            target_val = 10
+            matching = [
+                s for s in sessions
+                if s.get('duration_seconds', 0) >= 1500 and (
+                    (s.get('focused_seconds', 0) + s.get('reading_seconds', 0)) / s.get('duration_seconds', 1) * 100 >= 70.0
+                ) and (s.get('web_tracking_active_seconds') or 0) >= s.get('duration_seconds', 0) * 0.9
+                and (s.get('web_offtask_seconds') or 0) <= 30
             ]
             current_val = len(matching)
             earned = current_val >= target_val

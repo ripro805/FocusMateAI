@@ -10,7 +10,7 @@ logger = logging.getLogger('focusmate.coach')
 
 # Versioning
 PROMPT_VERSION = "v1.0"
-CURRENT_CONSENT_VERSION = 2
+CURRENT_CONSENT_VERSION = 3
 
 # Quotas per day by plan
 DEFAULT_COACH_QUOTAS = {
@@ -66,6 +66,9 @@ WEEKLY_CONTEXT_ALLOWLIST = {
     'language',
     'phone_share_of_distraction_percent',
     'phone_free_session_rate_percent',
+    'web_offtask_share_percent',
+    'web_tab_switches_per_hour_bucket',
+    'web_clean_session_rate_percent',
 }
 
 DEBRIEF_CONTEXT_ALLOWLIST = {
@@ -92,6 +95,7 @@ NEVER_SENT_FIELDS = [
     'exact_session_timestamps',
     'device_type_and_ip_address',
     'raw_session_timelines',
+    'browsing_domains_and_urls',
 ]
 
 # Localized labels for allow-list and never-sent fields (used by GET /consent-info/)
@@ -117,6 +121,9 @@ ALLOWLIST_FIELD_LABELS = {
     'language': {'bn': 'পছন্দের ভাষা (বাংলা/ইংরেজি)', 'en': 'Preferred language'},
     'phone_share_of_distraction_percent': {'bn': 'ফোনের কারণে বিঘ্ন ঘটার হার (শতাংশ)', 'en': 'Phone share of distraction (%)'},
     'phone_free_session_rate_percent': {'bn': 'ফোনমুক্ত সেশনের হার (শতাংশ)', 'en': 'Phone-free session rate (%)'},
+    'web_offtask_share_percent': {'bn': 'অফ-টাস্ক ওয়েবসাইটের হার (শতাংশ)', 'en': 'Off-task website share (%)'},
+    'web_tab_switches_per_hour_bucket': {'bn': 'ঘণ্টাপ্রতি ট্যাব পরিবর্তনের মাত্রা (কম/মাঝারি/বেশি)', 'en': 'Tab switches per hour level (low/medium/high)'},
+    'web_clean_session_rate_percent': {'bn': 'অফ-টাস্ক ওয়েবসাইট মুক্ত সেশনের হার (%)', 'en': 'Clean website session rate (%)'},
 }
 
 NEVER_SENT_LABELS = {
@@ -130,6 +137,7 @@ NEVER_SENT_LABELS = {
     'exact_session_timestamps': {'bn': 'সেশনের নিখুঁত টাইমস্ট্যাম্প বা তারিখ', 'en': 'Exact session timestamps or start dates'},
     'device_type_and_ip_address': {'bn': 'ডিভাইস বা আইপি অ্যাড্রেস', 'en': 'Device details or IP address'},
     'raw_session_timelines': {'bn': 'রেন্ডম টাইমলাইন স্ট্রিং (FRDZA)', 'en': 'Raw timeline strings (FRDZA)'},
+    'browsing_domains_and_urls': {'bn': 'কোনো ওয়েবসাইটের নাম বা ইউআরএল', 'en': 'Browsed domain names or URLs'},
 }
 
 # ---------------------------------------------------------------------------

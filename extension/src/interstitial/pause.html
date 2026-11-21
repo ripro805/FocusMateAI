@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FocusMate - Mindful Pause</title>
+  <link rel="stylesheet" href="pause.css">
+</head>
+<body>
+  <div class="pause-container">
+    <div class="card">
+      <div class="icon-circle">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+      </div>
+
+      <h1>Take a Mindful Breath</h1>
+      <p class="message">
+        You're browsing an off-task website during your active study session. Take a moment to reflect before continuing.
+      </p>
+
+      <div class="countdown-circle">
+        <span id="countdown-num">10</span>
+        <span class="countdown-label">seconds</span>
+      </div>
+
+      <div class="actions">
+        <button id="btn-back" class="btn btn-primary">Back to Study Session</button>
+        <button id="btn-continue" class="btn btn-secondary">Continue for 5 Minutes</button>
+        <button id="btn-allow" class="btn btn-outline">Allow Site for this Session</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="pause.js"></script>
+</body>
+</html>

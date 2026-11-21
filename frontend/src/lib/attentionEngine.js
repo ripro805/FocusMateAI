@@ -136,10 +136,11 @@ export class AttentionEngine {
    * @param {Array} [input.landmarks] - 478 MediaPipe landmarks (for gaze)
    * @param {boolean} input.faceFound - Face visibility boolean
    * @param {Object|null} [input.phone] - Phone detection result: { state: 'none'|'visible_idle'|'in_use', confidence, allowed } or null
+   * @param {Object|null} [input.web] - Web companion result: { category: 'study'|'mixed'|'offtask'|'neutral', allowed } or null
    * @param {number} [nowMs] - Timestamp (performance.now())
    * @returns {Object} Complete session state snapshot
    */
-  update({ ear, yaw, pitch, mar = 0.2, landmarks = null, faceFound, phone = null }, nowMs = performance.now()) {
+  update({ ear, yaw, pitch, mar = 0.2, landmarks = null, faceFound, phone = null, web = null }, nowMs = performance.now()) {
     // 1. Delta Time
     let deltaSec = 0;
     if (this.lastUpdateTime !== null) {
@@ -255,6 +256,9 @@ export class AttentionEngine {
       if (phone && phone.state === 'in_use' && !phone.allowed) {
         candidateState = ATTENTION_STATES.DISTRACTED;
         reasons.push('ফোন ব্যবহার হচ্ছে / Phone in use');
+      } else if (web && web.category === 'offtask' && !web.allowed) {
+        candidateState = ATTENTION_STATES.DISTRACTED;
+        reasons.push('অফ-টাস্ক ব্রাউজিং / Off-task browsing');
       } else {
       if (!faceFound) {
         if (this.noFaceStartTime === null) {

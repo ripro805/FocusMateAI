@@ -91,6 +91,7 @@ export default defineConfig({
     host: true,
   },
   test: {
+    include: ['src/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}', '../extension/test/**/*.test.js'],
     exclude: ['**/node_modules/**', '**/e2e/**', '**/dist/**'],
   },
 });

@@ -55,6 +55,10 @@ class AnalyticsService:
             'avg_perclos', 'max_perclos', 'alerts_level1', 'alerts_level2', 'alerts_level3',
             'phone_seconds', 'phone_count', 'phone_detection_active_seconds', 'phone_frames_checked',
             'phone_visible_idle_seconds', 'phone_allowed_seconds', 'phone_model_version',
+            'web_tracking_active_seconds', 'web_study_seconds', 'web_mixed_seconds', 'web_offtask_seconds',
+            'web_neutral_seconds', 'web_outside_seconds', 'web_hidden_distraction_seconds', 'web_allowed_seconds',
+            'web_tab_switches', 'web_offtask_episodes', 'web_nudges_shown', 'web_nudges_dismissed',
+            'web_counted_as_distracted', 'extension_version',
             'timeline', 'subject_id', 'subject__name', 'subject__color'
         ).order_by('-started_at')[:5000]
 
@@ -78,7 +82,7 @@ class AnalyticsService:
 
             # Compute delta
             delta = {}
-            for key in ('total_seconds', 'focused_seconds', 'weighted_focus_score', 'sessions_count', 'avg_session_seconds', 'days_studied', 'goal_hit_days', 'phone_seconds'):
+            for key in ('total_seconds', 'focused_seconds', 'weighted_focus_score', 'sessions_count', 'avg_session_seconds', 'days_studied', 'goal_hit_days', 'phone_seconds', 'web_offtask_seconds'):
                 c_val = curr_metrics.get(key)
                 p_val = prev_metrics.get(key)
                 if c_val is not None and p_val is not None:
@@ -122,6 +126,12 @@ class AnalyticsService:
                 'phone_seconds_per_study_hour': 0.0,
                 'sessions_with_phone_data': 0,
                 'sessions_without_phone_data': 0,
+                'web_offtask_seconds': 0,
+                'web_offtask_share_of_study': 0.0,
+                'web_hidden_distraction_seconds': 0,
+                'web_tab_switches_per_study_hour': 0.0,
+                'sessions_with_web_data': 0,
+                'sessions_without_web_data': 0,
             }
 
         total_sec = sum(s.duration_seconds for s in sessions)
@@ -148,6 +158,13 @@ class AnalyticsService:
         phone_share = round((phone_sec / distracted_sec * 100), 1) if distracted_sec > 0 else 0.0
         phone_per_hour = round(phone_sec / (total_sec / 3600.0), 1) if total_sec > 0 else 0.0
 
+        web_sessions = [s for s in sessions if s.web_tracking_active_seconds is not None]
+        web_offtask_sec = sum(s.web_offtask_seconds or 0 for s in web_sessions)
+        web_hidden_sec = sum(s.web_hidden_distraction_seconds or 0 for s in web_sessions)
+        web_switches = sum(s.web_tab_switches or 0 for s in web_sessions)
+        web_offtask_share = round((web_offtask_sec / total_sec * 100), 1) if total_sec > 0 else 0.0
+        web_switches_per_hour = round(web_switches / (total_sec / 3600.0), 1) if total_sec > 0 else 0.0
+
         return {
             'total_seconds': total_sec,
             'focused_seconds': focused_sec,
@@ -171,6 +188,12 @@ class AnalyticsService:
             'phone_seconds_per_study_hour': phone_per_hour,
             'sessions_with_phone_data': len(phone_sessions),
             'sessions_without_phone_data': len(sessions) - len(phone_sessions),
+            'web_offtask_seconds': web_offtask_sec,
+            'web_offtask_share_of_study': web_offtask_share,
+            'web_hidden_distraction_seconds': web_hidden_sec,
+            'web_tab_switches_per_study_hour': web_switches_per_hour,
+            'sessions_with_web_data': len(web_sessions),
+            'sessions_without_web_data': len(sessions) - len(web_sessions),
         }
 
     def get_daily(self, range_str: str = '30d', subject_id: int = None):
@@ -582,6 +605,11 @@ class AnalyticsService:
                 'long_score': long_score,
             },
             'late_alerts_count': late_alerts_count,
+            'web_offtask_seconds': overview.get('web_offtask_seconds', 0),
+            'web_hidden_distraction_seconds': overview.get('web_hidden_distraction_seconds', 0),
+            'web_tab_switches_per_study_hour': overview.get('web_tab_switches_per_study_hour', 0.0),
+            'sessions_with_web_data': overview.get('sessions_with_web_data', 0),
+            'clean_browser_sessions': sum(1 for s in sessions if (s.web_tracking_active_seconds or 0) > 0 and (s.web_offtask_seconds or 0) == 0),
             'previous': overview.get('previous'),
         }
 
@@ -798,6 +826,146 @@ class AnalyticsService:
             'avg_phone_rate_pct': avg_phone_rate_pct,
             'phone_free_sessions': phone_free_sessions,
             'phone_free_session_rate': round((phone_free_sessions / len(phone_sessions) * 100), 1) if phone_sessions else 0.0,
+            'hourly': hourly,
+            'by_subject': by_subject,
+            'trend': trend,
+        }
+
+    def get_web_analytics(self, range_str: str = '30d', subject_id: int = None):
+        """
+        Computes detailed web companion analytics including category breakdown,
+        hourly distribution, per-subject rates, trend, and clean browsing session statistics.
+        """
+        start_dt, end_dt, _, _, days_count = parse_date_range(range_str, self.tz)
+        sessions = list(self._get_base_queryset(range_str, subject_id, start_dt, end_dt))
+        web_sessions = [s for s in sessions if s.web_tracking_active_seconds is not None]
+
+        has_data = len(web_sessions) > 0
+        total_tracking_seconds = sum(s.web_tracking_active_seconds or 0 for s in web_sessions)
+        total_study_seconds = sum(s.web_study_seconds or 0 for s in web_sessions)
+        total_offtask_seconds = sum(s.web_offtask_seconds or 0 for s in web_sessions)
+        total_mixed_seconds = sum(s.web_mixed_seconds or 0 for s in web_sessions)
+        total_neutral_seconds = sum(s.web_neutral_seconds or 0 for s in web_sessions)
+        total_outside_seconds = sum(s.web_outside_seconds or 0 for s in web_sessions)
+        total_hidden_distraction_seconds = sum(s.web_hidden_distraction_seconds or 0 for s in web_sessions)
+        total_allowed_seconds = sum(s.web_allowed_seconds or 0 for s in web_sessions)
+        total_tab_switches = sum(s.web_tab_switches or 0 for s in web_sessions)
+        total_offtask_episodes = sum(s.web_offtask_episodes or 0 for s in web_sessions)
+        total_nudges_shown = sum(s.web_nudges_shown or 0 for s in web_sessions)
+        total_nudges_dismissed = sum(s.web_nudges_dismissed or 0 for s in web_sessions)
+
+        total_study_all = sum(s.duration_seconds for s in web_sessions)
+        offtask_share_pct = round((total_offtask_seconds / total_study_all * 100), 1) if total_study_all > 0 else 0.0
+        hidden_share_pct = round((total_hidden_distraction_seconds / total_study_all * 100), 1) if total_study_all > 0 else 0.0
+        switches_per_hour = round(total_tab_switches / (total_study_all / 3600.0), 1) if total_study_all > 0 else 0.0
+
+        clean_browser_sessions = sum(1 for s in web_sessions if (s.web_tracking_active_seconds or 0) > 0 and (s.web_offtask_seconds or 0) == 0)
+        clean_browser_rate = round((clean_browser_sessions / len(web_sessions) * 100), 1) if web_sessions else 0.0
+
+        categories = {
+            'study_seconds': total_study_seconds,
+            'mixed_seconds': total_mixed_seconds,
+            'offtask_seconds': total_offtask_seconds,
+            'neutral_seconds': total_neutral_seconds,
+            'outside_seconds': total_outside_seconds,
+            'allowed_seconds': total_allowed_seconds,
+        }
+
+        # Hourly distribution from events (or fallback)
+        hourly = [{'hour': h, 'offtask_seconds': 0, 'sessions': 0} for h in range(24)]
+        session_ids = [s.id for s in web_sessions]
+        events = SessionEvent.objects.filter(session_id__in=session_ids, type__in=['web_offtask_start', 'web_offtask_end']).order_by('offset_seconds')
+        approximate = False
+
+        if events.exists():
+            session_dict = {s.id: s for s in web_sessions}
+            for ev in events:
+                sess = session_dict.get(ev.session_id)
+                if not sess:
+                    continue
+                ev_time = sess.started_at + timedelta(seconds=ev.offset_seconds)
+                local_time = ev_time.astimezone(self.tz)
+                h = local_time.hour
+                hourly[h]['sessions'] += 1
+            for s in web_sessions:
+                local_start = s.started_at.astimezone(self.tz)
+                h = local_start.hour
+                hourly[h]['offtask_seconds'] += s.web_offtask_seconds or 0
+        else:
+            approximate = True
+            for s in web_sessions:
+                local_start = s.started_at.astimezone(self.tz)
+                h = local_start.hour
+                hourly[h]['offtask_seconds'] += s.web_offtask_seconds or 0
+                hourly[h]['sessions'] += 1
+
+        # Per-subject breakdown
+        subject_map = {}
+        for s in web_sessions:
+            sub_id = s.subject_id or 0
+            sub_name = s.subject.name if s.subject else 'Unassigned'
+            if sub_id not in subject_map:
+                subject_map[sub_id] = {'subject_id': sub_id, 'subject_name': sub_name, 'offtask_seconds': 0, 'study_seconds': 0}
+            subject_map[sub_id]['offtask_seconds'] += s.web_offtask_seconds or 0
+            subject_map[sub_id]['study_seconds'] += s.duration_seconds or 0
+
+        by_subject = []
+        for sm in subject_map.values():
+            rate = round((sm['offtask_seconds'] / sm['study_seconds'] * 100), 1) if sm['study_seconds'] > 0 else 0.0
+            by_subject.append({
+                'subject_id': sm['subject_id'],
+                'subject_name': sm['subject_name'],
+                'offtask_rate_pct': rate,
+                'offtask_seconds': sm['offtask_seconds'],
+            })
+        by_subject.sort(key=lambda x: x['offtask_rate_pct'], reverse=True)
+
+        # Daily trend
+        daily_map = {}
+        for s in web_sessions:
+            local_date = s.started_at.astimezone(self.tz).date().isoformat()
+            if local_date not in daily_map:
+                daily_map[local_date] = {'offtask_seconds': 0, 'study_seconds': 0, 'hidden_seconds': 0}
+            daily_map[local_date]['offtask_seconds'] += s.web_offtask_seconds or 0
+            daily_map[local_date]['study_seconds'] += s.duration_seconds or 0
+            daily_map[local_date]['hidden_seconds'] += s.web_hidden_distraction_seconds or 0
+
+        trend = []
+        for d in sorted(daily_map.keys()):
+            s_sec = daily_map[d]['study_seconds']
+            off_sec = daily_map[d]['offtask_seconds']
+            hid_sec = daily_map[d]['hidden_seconds']
+            rate = round((off_sec / s_sec * 100), 1) if s_sec > 0 else 0.0
+            trend.append({
+                'date': d,
+                'offtask_rate_pct': rate,
+                'offtask_minutes': round(off_sec / 60.0, 1),
+                'hidden_distraction_minutes': round(hid_sec / 60.0, 1),
+            })
+
+        return {
+            'has_data': has_data,
+            'approximate': approximate,
+            'web_sessions_count': len(web_sessions),
+            'sessions_without_web_data': len(sessions) - len(web_sessions),
+            'total_tracking_seconds': total_tracking_seconds,
+            'total_study_seconds': total_study_seconds,
+            'total_offtask_seconds': total_offtask_seconds,
+            'total_mixed_seconds': total_mixed_seconds,
+            'total_neutral_seconds': total_neutral_seconds,
+            'total_outside_seconds': total_outside_seconds,
+            'total_hidden_distraction_seconds': total_hidden_distraction_seconds,
+            'total_allowed_seconds': total_allowed_seconds,
+            'total_tab_switches': total_tab_switches,
+            'total_offtask_episodes': total_offtask_episodes,
+            'total_nudges_shown': total_nudges_shown,
+            'total_nudges_dismissed': total_nudges_dismissed,
+            'offtask_share_pct': offtask_share_pct,
+            'hidden_distraction_share_pct': hidden_share_pct,
+            'tab_switches_per_hour': switches_per_hour,
+            'clean_browser_sessions': clean_browser_sessions,
+            'clean_browser_rate': clean_browser_rate,
+            'categories': categories,
             'hourly': hourly,
             'by_subject': by_subject,
             'trend': trend,

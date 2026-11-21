@@ -26,6 +26,13 @@ EVENT_TYPE_CHOICES = [
     ('phone_end', 'Phone In Use Ended'),
     ('phone_allowed_on', 'Phone Allowed Mode Activated'),
     ('phone_allowed_off', 'Phone Allowed Mode Deactivated'),
+    # Module 10 Chrome Companion Extension event types
+    ('web_offtask_start', 'Web Offtask Started'),
+    ('web_offtask_end', 'Web Offtask Ended'),
+    ('web_allowed_on', 'Web Allowed Mode Activated'),
+    ('web_allowed_off', 'Web Allowed Mode Deactivated'),
+    ('extension_connected', 'Extension Connected'),
+    ('extension_disconnected', 'Extension Disconnected'),
 ]
 
 SENSITIVITY_CHOICES = [
@@ -136,6 +143,22 @@ class StudySession(models.Model):
     phone_visible_idle_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds phone was seen lying idle on desk')
     phone_allowed_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds phone was marked as allowed')
     phone_model_version = models.CharField(max_length=24, null=True, blank=True, help_text='Detector model version used')
+
+    # Module 10 Chrome Companion Extension fields (all nullable - old clients still work)
+    web_tracking_active_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds extension tracking was active')
+    web_study_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds on study websites')
+    web_mixed_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds on mixed websites')
+    web_offtask_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds on offtask websites')
+    web_neutral_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds on neutral websites')
+    web_outside_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds outside browser windows')
+    web_hidden_distraction_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Off-task seconds while camera perceived user as attentive/reading')
+    web_allowed_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds spent on temporarily allowed sites')
+    web_tab_switches = models.PositiveIntegerField(null=True, blank=True, help_text='Total number of tab switches during session')
+    web_offtask_episodes = models.PositiveIntegerField(null=True, blank=True, help_text='Number of discrete offtask browsing episodes')
+    web_nudges_shown = models.PositiveIntegerField(null=True, blank=True, help_text='Total nudges/notifications displayed by extension')
+    web_nudges_dismissed = models.PositiveIntegerField(null=True, blank=True, help_text='Nudges dismissed or continued by user')
+    web_counted_as_distracted = models.BooleanField(null=True, blank=True, help_text='Whether user opted to count offtask web browsing as distraction')
+    extension_version = models.CharField(max_length=16, null=True, blank=True, help_text='Version of FocusMate Companion extension')
 
     # Rolling 10-second bucket timeline: 'F'=focused, 'R'=reading, 'D'=distracted, 'Z'=drowsy, 'A'=away
     timeline = models.TextField(blank=True, default='')

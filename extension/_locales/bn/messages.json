@@ -1,0 +1,50 @@
+{
+  "extension_name": {
+    "message": "ফোকাসমেট কম্প্যানিয়ন",
+    "description": "Name of the extension"
+  },
+  "extension_description": {
+    "message": "ফোকাসমেট এআই-এর প্রাইভেসি-সুরক্ষিত ব্রাউজার কম্প্যানিয়ন। পড়ার সেশনে বিভ্রান্তিকর ওয়েবসাইট থেকে মৃদু সতর্কতা প্রদান করে।",
+    "description": "Description of the extension"
+  },
+  "status_active": {
+    "message": "সেশন চলমান",
+    "description": "Status when study session is active"
+  },
+  "status_idle": {
+    "message": "স্ট্যান্ডবাই (কোনো সেশন চলমান নেই)",
+    "description": "Status when no session is running"
+  },
+  "status_paused": {
+    "message": "ট্র্যাকিং সাময়িক বন্ধ",
+    "description": "Status when tracking is paused"
+  },
+  "status_break": {
+    "message": "বিরতির সময়",
+    "description": "Status during Pomodoro break"
+  },
+  "btn_allow_for_session": {
+    "message": "বর্তমান সেশনের জন্য অনুমতি দিন",
+    "description": "Button to allow current site"
+  },
+  "btn_ignore_site": {
+    "message": "এই সাইট কখনো ট্র্যাক করবেন না",
+    "description": "Button to ignore current site"
+  },
+  "btn_open_options": {
+    "message": "এক্সটেনশন সেটিংস",
+    "description": "Link to options page"
+  },
+  "badge_warn": {
+    "message": "অফ",
+    "description": "Badge text for off-task sites"
+  },
+  "nudge_offtask_title": {
+    "message": "ফোকাসমেট: সচেতনতা চেক-ইন",
+    "description": "Title for nudge notification"
+  },
+  "nudge_offtask_body": {
+    "message": "পড়াশোনার সেশনের সময় আপনি একটি অফ-টাস্ক ওয়েবসাইটে আছেন। আবার মনোযোগে ফিরতে চান?",
+    "description": "Body for nudge notification"
+  }
+}

@@ -28,8 +28,9 @@ import SessionTable from '../components/dashboard/SessionTable.jsx';
 import { PhoneCard } from '../components/phone/PhoneCard.jsx';
 import { PhoneHourChart } from '../components/phone/PhoneHourChart.jsx';
 import { PhoneSubjectBars } from '../components/phone/PhoneSubjectBars.jsx';
-import { getPhoneAnalytics } from '../api/analytics.js';
-import { computePhoneAnalytics } from '../lib/analytics/index.js';
+import { WebAnalyticsSection } from '../components/dashboard/WebAnalyticsSection.jsx';
+import { getPhoneAnalytics, getWebAnalytics } from '../api/analytics.js';
+import { computePhoneAnalytics, computeWebAnalytics } from '../lib/analytics/index.js';
 
 function formatHoursAndMins(seconds) {
   if (!seconds || seconds <= 0) return '0মিনিট';
@@ -72,6 +73,7 @@ export default function DashboardPage() {
   const [sessionList, setSessionList] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [phoneAnalytics, setPhoneAnalytics] = useState(null);
+  const [webAnalytics, setWebAnalytics] = useState(null);
 
   // Load phone analytics
   useEffect(() => {
@@ -90,6 +92,28 @@ export default function DashboardPage() {
       }
     }
     loadPhone();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, getGuestSessions, range, subjectId]);
+
+  // Load web analytics
+  useEffect(() => {
+    let cancelled = false;
+    async function loadWeb() {
+      try {
+        if (isAuthenticated) {
+          const w = await getWebAnalytics(range, subjectId);
+          if (!cancelled) setWebAnalytics(w);
+        } else {
+          const local = await getGuestSessions();
+          if (!cancelled) setWebAnalytics(computeWebAnalytics(local, range, subjectId));
+        }
+      } catch (err) {
+        console.warn('[DashboardPage] Web analytics error:', err);
+      }
+    }
+    loadWeb();
     return () => {
       cancelled = true;
     };
@@ -405,6 +429,9 @@ export default function DashboardPage() {
               </div>
             </div>
           )}
+
+          {/* Web Companion Analytics Section (Module 10) */}
+          <WebAnalyticsSection webData={webAnalytics} />
 
           {/* Row 7: Recorded Sessions Table */}
           <ChartCard

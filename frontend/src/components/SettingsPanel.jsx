@@ -16,6 +16,7 @@ import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SENSITIVITY_PRESETS } from '../lib/sensitivity';
 import { PhoneSettingsPanel } from './phone/PhoneSettingsPanel';
+import { ExtensionConnectCard } from './extension/ExtensionConnectCard';
 
 export function SettingsPanel({
   isOpen,
@@ -303,7 +304,10 @@ export function SettingsPanel({
               lang={settings.language || 'bn'}
             />
 
-            {/* 7. Language Selection */}
+            {/* 7. Browser Companion Extension (Module 10) */}
+            <ExtensionConnectCard />
+
+            {/* 8. Language Selection */}
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-700">
               <span className="text-xs font-mono font-semibold text-slate-300 uppercase">
                 Language (ভাষা)

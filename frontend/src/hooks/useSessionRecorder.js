@@ -134,12 +134,17 @@ export function useSessionRecorder() {
     };
   }, []);
 
+  const setWebSummary = useCallback((summary) => {
+    recorderRef.current.setWebSummary(summary);
+  }, []);
+
   return {
     isRecording,
     start,
     tick,
     recordEvent,
     recordBlink,
+    setWebSummary,
     stop,
     activeSubject,
     setActiveSubject,

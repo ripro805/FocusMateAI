@@ -316,7 +316,8 @@ class StudySessionAndSubjectTests(TestCase):
             timeline='F' * 120 + 'D' * 30,
         )
 
-        forbidden_keys = {'phone_seconds', 'phone_count', 'phone_detection_active_seconds', 'phone_share'}
+        forbidden_keys = {'phone_seconds', 'phone_count', 'phone_detection_active_seconds', 'phone_share',
+                          'web_offtask_seconds', 'web_hidden_distraction_seconds', 'web_study_seconds', 'web_tab_switches', 'extension_version'}
 
         # Check circle endpoints if registered
         for url in ['/api/v1/circles/', '/api/v1/gamification/leaderboard/']:
@@ -324,5 +325,92 @@ class StudySessionAndSubjectTests(TestCase):
             if resp.status_code == status.HTTP_200_OK:
                 raw_json = resp.content.decode('utf-8')
                 for k in forbidden_keys:
-                    self.assertNotIn(k, raw_json, f"Forbidden phone metric {k} found in {url}!")
+                    self.assertNotIn(k, raw_json, f"Forbidden privacy metric {k} found in {url}!")
+
+    def test_web_session_validation_success_and_caps(self):
+        now = timezone.now()
+        start = now - timedelta(minutes=10)
+        end = now
+        duration = 600
+
+        client_id = str(uuid.uuid4())
+        payload = {
+            'client_id': client_id,
+            'subject': self.subject_a.id,
+            'started_at': start.isoformat(),
+            'ended_at': end.isoformat(),
+            'duration_seconds': duration,
+            'focused_seconds': 350,
+            'reading_seconds': 100,
+            'distracted_seconds': 120,
+            'drowsy_seconds': 20,
+            'away_seconds': 10,
+            'timeline': 'F' * 35 + 'R' * 10 + 'D' * 12 + 'Z' * 2 + 'A' * 1,
+            'web_tracking_active_seconds': 600,
+            'web_study_seconds': 300,
+            'web_mixed_seconds': 60,
+            'web_offtask_seconds': 120,
+            'web_neutral_seconds': 60,
+            'web_outside_seconds': 60,
+            'web_hidden_distraction_seconds': 40,
+            'web_allowed_seconds': 30,
+            'web_tab_switches': 25,
+            'web_offtask_episodes': 2,
+            'web_nudges_shown': 2,
+            'web_nudges_dismissed': 1,
+            'web_counted_as_distracted': True,
+            'extension_version': '1.0.0',
+            'events': [
+                {'type': 'web_offtask_start', 'offset_seconds': 100, 'payload': {'category': 'offtask'}},
+                {'type': 'web_offtask_end', 'offset_seconds': 220, 'payload': {'duration_seconds': 120}},
+                {'type': 'web_allowed_on', 'offset_seconds': 250, 'payload': {'duration_seconds': 30}},
+                {'type': 'extension_connected', 'offset_seconds': 0, 'payload': {}},
+            ]
+        }
+
+        resp = self.client_a.post(self.sessions_url, payload, format='json')
+        self.assertEqual(resp.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(resp.data['web_study_seconds'], 300)
+        self.assertEqual(resp.data['web_offtask_seconds'], 120)
+        self.assertEqual(resp.data['web_tab_switches'], 25)
+        self.assertEqual(len(resp.data['events']), 4)
+
+    def test_web_session_validation_exceeds_duration_and_caps(self):
+        now = timezone.now()
+        start = now - timedelta(minutes=10)
+        end = now
+        duration = 600
+
+        base_payload = {
+            'client_id': str(uuid.uuid4()),
+            'started_at': start.isoformat(),
+            'ended_at': end.isoformat(),
+            'duration_seconds': duration,
+            'focused_seconds': 500,
+            'reading_seconds': 0,
+            'distracted_seconds': 100,
+            'drowsy_seconds': 0,
+            'away_seconds': 0,
+            'timeline': 'F' * 50 + 'D' * 10,
+        }
+
+        # 1. Sum of categories exceeds duration + 5s tolerance (400 + 300 = 700 > 605)
+        bad_sum = dict(base_payload, client_id=str(uuid.uuid4()), web_study_seconds=400, web_offtask_seconds=300)
+        resp1 = self.client_a.post(self.sessions_url, bad_sum, format='json')
+        self.assertEqual(resp1.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 2. tab switches exceeds cap (5001 > 5000)
+        bad_switches = dict(base_payload, client_id=str(uuid.uuid4()), web_tab_switches=5001)
+        resp2 = self.client_a.post(self.sessions_url, bad_switches, format='json')
+        self.assertEqual(resp2.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 3. nudges dismissed > nudges shown
+        bad_nudges = dict(base_payload, client_id=str(uuid.uuid4()), web_nudges_shown=2, web_nudges_dismissed=5)
+        resp3 = self.client_a.post(self.sessions_url, bad_nudges, format='json')
+        self.assertEqual(resp3.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 4. Unknown domain fields rejected
+        bad_domain = dict(base_payload, client_id=str(uuid.uuid4()), domains=['facebook.com'])
+        resp4 = self.client_a.post(self.sessions_url, bad_domain, format='json')
+        self.assertEqual(resp4.status_code, status.HTTP_400_BAD_REQUEST)
 

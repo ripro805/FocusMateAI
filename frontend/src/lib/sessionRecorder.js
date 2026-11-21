@@ -26,6 +26,13 @@ export const ALLOWED_EVENT_TYPES = new Set([
   'phone_end',
   'phone_allowed_on',
   'phone_allowed_off',
+  // Module 10: Web Companion events
+  'web_offtask_start',
+  'web_offtask_end',
+  'web_allowed_on',
+  'web_allowed_off',
+  'extension_connected',
+  'extension_disconnected',
 ]);
 
 const TIMELINE_MAP = {
@@ -71,6 +78,9 @@ export class SessionRecorder {
     // PERCLOS samples
     this.perclosSamples = [];
     this.maxPerclos = 0;
+
+    // Web Companion Metrics (Module 10)
+    this.webSummary = null;
 
     // Timeline 10-second bucket tracking
     this.timeline = '';
@@ -118,6 +128,10 @@ export class SessionRecorder {
    * @param {object} metrics - optional live metrics { perclos, ear, mar, ... }
    * @param {object} [phone] - phone detection state { state, allowed, isDetectorActive, modelVersion }
    */
+  setWebSummary(summary) {
+    this.webSummary = summary || null;
+  }
+
   tick(now = Date.now(), currentState = 'focused', metrics = null, phone = null) {
     if (!this.isRecording || !this.startTime) return;
 
@@ -346,6 +360,20 @@ export class SessionRecorder {
       phone_visible_idle_seconds: this.phoneDetectionActiveSeconds > 0 ? Math.round(this.phoneVisibleIdleSeconds) : null,
       phone_allowed_seconds: this.phoneDetectionActiveSeconds > 0 ? Math.round(this.phoneAllowedSeconds) : null,
       phone_model_version: this.phoneDetectionActiveSeconds > 0 ? this.phoneModelVersion : null,
+      web_tracking_active_seconds: this.webSummary?.web_tracking_active_seconds ?? null,
+      web_study_seconds: this.webSummary?.web_study_seconds ?? null,
+      web_mixed_seconds: this.webSummary?.web_mixed_seconds ?? null,
+      web_offtask_seconds: this.webSummary?.web_offtask_seconds ?? null,
+      web_neutral_seconds: this.webSummary?.web_neutral_seconds ?? null,
+      web_outside_seconds: this.webSummary?.web_outside_seconds ?? null,
+      web_hidden_distraction_seconds: this.webSummary?.web_hidden_distraction_seconds ?? null,
+      web_allowed_seconds: this.webSummary?.web_allowed_seconds ?? null,
+      web_tab_switches: this.webSummary?.web_tab_switches ?? null,
+      web_offtask_episodes: this.webSummary?.web_offtask_episodes ?? null,
+      web_nudges_shown: this.webSummary?.web_nudges_shown ?? null,
+      web_nudges_dismissed: this.webSummary?.web_nudges_dismissed ?? null,
+      web_counted_as_distracted: this.webSummary?.web_counted_as_distracted ?? null,
+      extension_version: this.webSummary?.extension_version ?? null,
     };
   }
 

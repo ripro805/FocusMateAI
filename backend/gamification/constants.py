@@ -57,6 +57,7 @@ QUEST_TYPES = [
     'TAKE_A_BREAK',
     'CALIBRATED_SESSION',
     'PHONE_FREE_SESSION',
+    'CLEAN_BROWSER_SESSION',
 ]
 
 # Complete Badge Catalog (Stable evaluation order; NO late-night badges!)
@@ -249,6 +250,20 @@ BADGE_DEFINITIONS = [
         'hidden': False,
         'name_en': 'Pocket Pro',
         'name_bn': 'পকেট প্রো',
+    },
+    {
+        'code': 'CLEAN_BROWSER',
+        'tier': 'BRONZE',
+        'hidden': False,
+        'name_en': 'Clean Browser',
+        'name_bn': 'ক্লিন ব্রাউজার',
+    },
+    {
+        'code': 'TAB_TAMER',
+        'tier': 'SILVER',
+        'hidden': False,
+        'name_en': 'Tab Tamer',
+        'name_bn': 'ট্যাব টেমার',
     },
 ]
 

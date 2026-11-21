@@ -16,6 +16,7 @@ from .views import (
     InsightsView,
     WeeklyReportView,
     PhoneView,
+    WebView,
 )
 
 urlpatterns = [
@@ -31,4 +32,5 @@ urlpatterns = [
     path('insights/', InsightsView.as_view(), name='analytics-insights'),
     path('weekly-report/', WeeklyReportView.as_view(), name='analytics-weekly-report'),
     path('phone/', PhoneView.as_view(), name='analytics-phone'),
+    path('web/', WebView.as_view(), name='analytics-web'),
 ]

@@ -8,6 +8,8 @@ class AppConfigSerializer(serializers.ModelSerializer):
         fields = [
             'maintenance_mode',
             'phone_detection_enabled',
+            'extension_enabled',
+            'min_extension_version',
             'coach_enabled',
             'social_enabled',
             'signup_enabled',
@@ -61,6 +63,9 @@ class DetectionFeedbackSerializer(serializers.ModelSerializer):
             'phone_box_area_pct',
             'phone_box_motion',
             'what_was_it',
+            'nudge_kind',
+            'offtask_seconds_bucket',
+            'web_verdict',
             'created_at',
         ]
         read_only_fields = ['id', 'created_at']

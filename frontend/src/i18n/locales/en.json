@@ -170,5 +170,18 @@
     "unauthorized": "Please log in to access the AI coach.",
     "network_error": "Could not connect to the server.",
     "consent_required": "Privacy consent is required before using the AI coach."
+  },
+  "web_companion": {
+    "title": "FocusMate Browser Companion",
+    "desc": "Privacy-first extension for tracking study vs off-task web activity.",
+    "status_connected": "Connected",
+    "status_not_detected": "Not Detected",
+    "study_site": "Study Site",
+    "mixed_site": "Mixed Site",
+    "offtask_site": "Off-Task Site",
+    "neutral_site": "Neutral Site",
+    "hidden_distraction": "Hidden Distraction",
+    "clean_browser_rate": "Clean Browser Rate",
+    "tab_switches_per_hour": "Tab Switches / Hour"
   }
 }

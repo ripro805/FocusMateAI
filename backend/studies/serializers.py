@@ -98,6 +98,20 @@ class StudySessionDetailSerializer(serializers.ModelSerializer):
             'phone_visible_idle_seconds',
             'phone_allowed_seconds',
             'phone_model_version',
+            'web_tracking_active_seconds',
+            'web_study_seconds',
+            'web_mixed_seconds',
+            'web_offtask_seconds',
+            'web_neutral_seconds',
+            'web_outside_seconds',
+            'web_hidden_distraction_seconds',
+            'web_allowed_seconds',
+            'web_tab_switches',
+            'web_offtask_episodes',
+            'web_nudges_shown',
+            'web_nudges_dismissed',
+            'web_counted_as_distracted',
+            'extension_version',
             'timeline',
             'notes',
             'events',
@@ -143,6 +157,20 @@ class StudySessionListSerializer(serializers.ModelSerializer):
             'phone_visible_idle_seconds',
             'phone_allowed_seconds',
             'phone_model_version',
+            'web_tracking_active_seconds',
+            'web_study_seconds',
+            'web_mixed_seconds',
+            'web_offtask_seconds',
+            'web_neutral_seconds',
+            'web_outside_seconds',
+            'web_hidden_distraction_seconds',
+            'web_allowed_seconds',
+            'web_tab_switches',
+            'web_offtask_episodes',
+            'web_nudges_shown',
+            'web_nudges_dismissed',
+            'web_counted_as_distracted',
+            'extension_version',
             'timeline',
             'notes',
             'created_at',
@@ -194,6 +222,20 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
             'phone_visible_idle_seconds',
             'phone_allowed_seconds',
             'phone_model_version',
+            'web_tracking_active_seconds',
+            'web_study_seconds',
+            'web_mixed_seconds',
+            'web_offtask_seconds',
+            'web_neutral_seconds',
+            'web_outside_seconds',
+            'web_hidden_distraction_seconds',
+            'web_allowed_seconds',
+            'web_tab_switches',
+            'web_offtask_episodes',
+            'web_nudges_shown',
+            'web_nudges_dismissed',
+            'web_counted_as_distracted',
+            'extension_version',
             'timeline',
             'notes',
             'events',
@@ -201,6 +243,16 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'focus_score']
 
     def validate(self, attrs):
+        # Strict privacy guard: reject domain names, URLs, or browsing content
+        disallowed_fields = {'domain', 'domains', 'url', 'urls', 'history', 'title', 'titles', 'favicon', 'favicons', 'sites', 'browsing_history'}
+        incoming_keys = set(self.initial_data.keys()) if hasattr(self, 'initial_data') and self.initial_data else set()
+        leaked_keys = incoming_keys.intersection(disallowed_fields)
+        if leaked_keys:
+            field_name = sorted(list(leaked_keys))[0]
+            raise serializers.ValidationError({
+                field_name: f"Field '{field_name}' is forbidden. FocusMate backend never receives domain names, URLs, or browsing content."
+            })
+
         started_at = attrs.get('started_at')
         ended_at = attrs.get('ended_at')
         duration = attrs.get('duration_seconds')
@@ -324,6 +376,91 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({
                 'phone_allowed_seconds': "phone_allowed_seconds cannot exceed session duration."
             })
+
+        # 8. Web field validation (optional fields)
+        web_active = attrs.get('web_tracking_active_seconds')
+        web_study = attrs.get('web_study_seconds')
+        web_mixed = attrs.get('web_mixed_seconds')
+        web_offtask = attrs.get('web_offtask_seconds')
+        web_neutral = attrs.get('web_neutral_seconds')
+        web_outside = attrs.get('web_outside_seconds')
+        web_hidden = attrs.get('web_hidden_distraction_seconds')
+        web_allowed = attrs.get('web_allowed_seconds')
+        web_tab_switches = attrs.get('web_tab_switches')
+        web_episodes = attrs.get('web_offtask_episodes')
+        web_nudges_shown = attrs.get('web_nudges_shown')
+        web_nudges_dismissed = attrs.get('web_nudges_dismissed')
+        web_counted_distracted = attrs.get('web_counted_as_distracted')
+
+        web_seconds_fields = [
+            ('web_tracking_active_seconds', web_active),
+            ('web_study_seconds', web_study),
+            ('web_mixed_seconds', web_mixed),
+            ('web_offtask_seconds', web_offtask),
+            ('web_neutral_seconds', web_neutral),
+            ('web_outside_seconds', web_outside),
+            ('web_hidden_distraction_seconds', web_hidden),
+            ('web_allowed_seconds', web_allowed),
+        ]
+        for fname, val in web_seconds_fields:
+            if val is not None and val > duration + allowed_tolerance:
+                raise serializers.ValidationError({
+                    fname: f"{fname} cannot exceed session duration."
+                })
+
+        if web_active is not None:
+            if web_active > duration:
+                raise serializers.ValidationError({
+                    'web_tracking_active_seconds': "web_tracking_active_seconds cannot exceed session duration."
+                })
+            # Check sum of category seconds if provided
+            categories = [web_study, web_mixed, web_offtask, web_neutral, web_outside]
+            if any(c is not None for c in categories):
+                cat_sum = sum(c or 0 for c in categories)
+                cat_tol = max(10, web_active * 0.05)
+                if abs(cat_sum - web_active) > cat_tol:
+                    raise serializers.ValidationError({
+                        'web_tracking_active_seconds': f"Sum of web category seconds ({cat_sum}s) does not match web_tracking_active_seconds ({web_active}s) within tolerance ({cat_tol:.1f}s)."
+                    })
+
+        if web_offtask is not None:
+            if web_offtask > 0 and (web_active is None or web_active < web_offtask):
+                raise serializers.ValidationError({
+                    'web_offtask_seconds': "web_tracking_active_seconds must be at least web_offtask_seconds."
+                })
+            if web_hidden is not None and web_hidden > web_offtask:
+                raise serializers.ValidationError({
+                    'web_hidden_distraction_seconds': "web_hidden_distraction_seconds cannot exceed web_offtask_seconds."
+                })
+            if web_counted_distracted and web_offtask > distracted_secs + 10:
+                raise serializers.ValidationError({
+                    'web_offtask_seconds': "web_offtask_seconds cannot exceed distracted_seconds by more than 10 seconds when web_counted_as_distracted is true."
+                })
+
+        if web_tab_switches is not None and web_tab_switches > 5000:
+            raise serializers.ValidationError({
+                'web_tab_switches': "web_tab_switches cannot exceed 5000."
+            })
+
+        if web_episodes is not None and web_episodes > 500:
+            raise serializers.ValidationError({
+                'web_offtask_episodes': "web_offtask_episodes cannot exceed 500."
+            })
+
+        if web_nudges_shown is not None and web_nudges_shown > 1000:
+            raise serializers.ValidationError({
+                'web_nudges_shown': "web_nudges_shown cannot exceed 1000."
+            })
+
+        if web_nudges_dismissed is not None:
+            if web_nudges_dismissed > 1000:
+                raise serializers.ValidationError({
+                    'web_nudges_dismissed': "web_nudges_dismissed cannot exceed 1000."
+                })
+            if web_nudges_shown is not None and web_nudges_dismissed > web_nudges_shown:
+                raise serializers.ValidationError({
+                    'web_nudges_dismissed': "web_nudges_dismissed cannot exceed web_nudges_shown."
+                })
 
         # Subject ownership check
         subject = attrs.get('subject')
