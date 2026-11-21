@@ -25,6 +25,11 @@ import SubjectCompare from '../components/dashboard/SubjectCompare.jsx';
 import DurationSweetSpot from '../components/dashboard/DurationSweetSpot.jsx';
 import InsightCards from '../components/dashboard/InsightCards.jsx';
 import SessionTable from '../components/dashboard/SessionTable.jsx';
+import { PhoneCard } from '../components/phone/PhoneCard.jsx';
+import { PhoneHourChart } from '../components/phone/PhoneHourChart.jsx';
+import { PhoneSubjectBars } from '../components/phone/PhoneSubjectBars.jsx';
+import { getPhoneAnalytics } from '../api/analytics.js';
+import { computePhoneAnalytics } from '../lib/analytics/index.js';
 
 function formatHoursAndMins(seconds) {
   if (!seconds || seconds <= 0) return '0মিনিট';
@@ -66,6 +71,29 @@ export default function DashboardPage() {
 
   const [sessionList, setSessionList] = useState([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
+  const [phoneAnalytics, setPhoneAnalytics] = useState(null);
+
+  // Load phone analytics
+  useEffect(() => {
+    let cancelled = false;
+    async function loadPhone() {
+      try {
+        if (isAuthenticated) {
+          const p = await getPhoneAnalytics(range, subjectId);
+          if (!cancelled) setPhoneAnalytics(p);
+        } else {
+          const local = await getGuestSessions();
+          if (!cancelled) setPhoneAnalytics(computePhoneAnalytics(local, range, subjectId));
+        }
+      } catch (err) {
+        console.warn('[DashboardPage] Phone analytics error:', err);
+      }
+    }
+    loadPhone();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, getGuestSessions, range, subjectId]);
 
   // Load session records for SessionTable
   useEffect(() => {
@@ -354,6 +382,28 @@ export default function DashboardPage() {
             >
               <SubjectCompare subjects={subjects} />
             </ChartCard>
+          )}
+
+          {/* Phone Usage Section */}
+          {phoneAnalytics && (phoneAnalytics.has_data || phoneAnalytics.phone_sessions_count > 0) && (
+            <div className="space-y-4">
+              <PhoneCard phoneData={phoneAnalytics} lang="bn" />
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-7">
+                  <PhoneHourChart
+                    hourlyData={phoneAnalytics.hourly}
+                    approximate={phoneAnalytics.approximate}
+                    lang="bn"
+                  />
+                </div>
+                <div className="lg:col-span-5">
+                  <PhoneSubjectBars
+                    subjectsData={phoneAnalytics.by_subject}
+                    lang="bn"
+                  />
+                </div>
+              </div>
+            </div>
           )}
 
           {/* Row 7: Recorded Sessions Table */}

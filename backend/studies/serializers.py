@@ -91,6 +91,13 @@ class StudySessionDetailSerializer(serializers.ModelSerializer):
             'planned_seconds',
             'ended_early',
             'breaks_taken',
+            'phone_seconds',
+            'phone_count',
+            'phone_detection_active_seconds',
+            'phone_frames_checked',
+            'phone_visible_idle_seconds',
+            'phone_allowed_seconds',
+            'phone_model_version',
             'timeline',
             'notes',
             'events',
@@ -129,6 +136,13 @@ class StudySessionListSerializer(serializers.ModelSerializer):
             'planned_seconds',
             'ended_early',
             'breaks_taken',
+            'phone_seconds',
+            'phone_count',
+            'phone_detection_active_seconds',
+            'phone_frames_checked',
+            'phone_visible_idle_seconds',
+            'phone_allowed_seconds',
+            'phone_model_version',
             'timeline',
             'notes',
             'created_at',
@@ -173,6 +187,13 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
             'planned_seconds',
             'ended_early',
             'breaks_taken',
+            'phone_seconds',
+            'phone_count',
+            'phone_detection_active_seconds',
+            'phone_frames_checked',
+            'phone_visible_idle_seconds',
+            'phone_allowed_seconds',
+            'phone_model_version',
             'timeline',
             'notes',
             'events',
@@ -264,6 +285,45 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError({
                     'pomodoro_index': "Pomodoro block index must be between 1 and 50."
                 })
+
+        # 7. Phone field validation (optional fields)
+        phone_secs = attrs.get('phone_seconds')
+        distracted_secs = attrs.get('distracted_seconds', 0)
+        phone_count = attrs.get('phone_count')
+        phone_det_active = attrs.get('phone_detection_active_seconds')
+        phone_idle = attrs.get('phone_visible_idle_seconds')
+        phone_allowed = attrs.get('phone_allowed_seconds')
+
+        if phone_secs is not None:
+            if phone_secs > duration:
+                raise serializers.ValidationError({
+                    'phone_seconds': "Phone seconds cannot exceed session duration."
+                })
+            if phone_secs > distracted_secs + 10:
+                raise serializers.ValidationError({
+                    'phone_seconds': "phone_seconds cannot exceed distracted_seconds by more than 10 seconds."
+                })
+        if phone_count is not None and phone_count > 200:
+            raise serializers.ValidationError({
+                'phone_count': "Phone count cannot exceed 200."
+            })
+        if phone_det_active is not None:
+            if phone_det_active > duration:
+                raise serializers.ValidationError({
+                    'phone_detection_active_seconds': "phone_detection_active_seconds cannot exceed session duration."
+                })
+            if phone_secs is not None and phone_secs > 0 and phone_det_active < phone_secs:
+                raise serializers.ValidationError({
+                    'phone_detection_active_seconds': "phone_detection_active_seconds must be at least phone_seconds."
+                })
+        if phone_idle is not None and phone_idle > duration + 10:
+            raise serializers.ValidationError({
+                'phone_visible_idle_seconds': "phone_visible_idle_seconds cannot exceed session duration."
+            })
+        if phone_allowed is not None and phone_allowed > duration + 10:
+            raise serializers.ValidationError({
+                'phone_allowed_seconds': "phone_allowed_seconds cannot exceed session duration."
+            })
 
         # Subject ownership check
         subject = attrs.get('subject')

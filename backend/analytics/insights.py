@@ -301,6 +301,91 @@ def generate_insights(data: dict) -> list:
             'suggestion': 'SUGGEST_20_20_20_BREAK',
         })
 
+    # 12. Rule: PHONE_HIGH_SHARE
+    phone_seconds = data.get('phone_seconds', 0)
+    distracted_seconds = data.get('distracted_seconds', 0)
+    sessions_with_phone = data.get('sessions_with_phone_data', 0)
+    if sessions_with_phone >= 5 and distracted_seconds >= 600 and phone_seconds > 0:
+        phone_share = (phone_seconds / distracted_seconds) * 100
+        if phone_share >= 20.0:
+            insights.append({
+                'code': 'PHONE_HIGH_SHARE',
+                'severity': 'warning',
+                'params': {
+                    'phone_share': round(phone_share, 1),
+                    'phone_seconds': phone_seconds,
+                    'distracted_seconds': distracted_seconds,
+                },
+                'confidence': min(1.0, round(phone_seconds / 1800.0, 2)),
+                'suggestion': 'SUGGEST_MOVE_PHONE_OUT_OF_REACH',
+            })
+
+    # 13. Rule: PHONE_FREE_STREAK
+    phone_free_sessions = data.get('phone_free_sessions', 0)
+    if phone_free_sessions >= 3:
+        insights.append({
+            'code': 'PHONE_FREE_STREAK',
+            'severity': 'positive',
+            'params': {
+                'phone_free_sessions': phone_free_sessions,
+            },
+            'confidence': 0.9,
+            'suggestion': 'SUGGEST_CELEBRATE_PHONE_FREE',
+        })
+
+    # 14. Rule: PHONE_IMPROVING
+    prev_phone_sec = prev_data.get('phone_seconds') if prev_data else None
+    if prev_phone_sec is not None and prev_phone_sec > 0 and phone_seconds is not None:
+        if phone_seconds < prev_phone_sec:
+            insights.append({
+                'code': 'PHONE_IMPROVING',
+                'severity': 'info',
+                'params': {
+                    'current_phone_seconds': phone_seconds,
+                    'previous_phone_seconds': prev_phone_sec,
+                    'reduction_pct': round((prev_phone_sec - phone_seconds) / prev_phone_sec * 100, 1),
+                },
+                'confidence': 0.85,
+                'suggestion': 'SUGGEST_MAINTAIN_POCKET_HABIT',
+            })
+
+    # 15. Rule: PHONE_TIME_WINDOW
+    phone_hourly = data.get('phone_hourly', [])
+    if phone_hourly and len(phone_hourly) == 24 and phone_seconds >= 600:
+        peak_h = max(range(24), key=lambda h: phone_hourly[h].get('phone_seconds', 0))
+        peak_sec = phone_hourly[peak_h].get('phone_seconds', 0)
+        if peak_sec >= (phone_seconds * 0.3):
+            insights.append({
+                'code': 'PHONE_TIME_WINDOW',
+                'severity': 'info',
+                'params': {
+                    'start_hour': peak_h,
+                    'end_hour': (peak_h + 1) % 24,
+                    'phone_seconds': peak_sec,
+                },
+                'confidence': 0.85,
+                'suggestion': 'SUGGEST_PHONE_LOCKER_IN_WINDOW',
+            })
+
+    # 16. Rule: PHONE_SUBJECT_LINK
+    phone_by_subject = data.get('phone_by_subject', [])
+    if len(phone_by_subject) >= 2:
+        sorted_pbs = sorted(phone_by_subject, key=lambda s: s.get('phone_rate_pct', 0), reverse=True)
+        highest_sub = sorted_pbs[0]
+        lowest_sub = sorted_pbs[-1]
+        if highest_sub.get('phone_rate_pct', 0) >= max(10.0, lowest_sub.get('phone_rate_pct', 0) * 2):
+            insights.append({
+                'code': 'PHONE_SUBJECT_LINK',
+                'severity': 'warning',
+                'params': {
+                    'subject_name': highest_sub.get('subject_name', 'Subject'),
+                    'phone_rate_pct': round(highest_sub.get('phone_rate_pct', 0), 1),
+                    'comparison_rate_pct': round(lowest_sub.get('phone_rate_pct', 0), 1),
+                },
+                'confidence': 0.8,
+                'suggestion': 'SUGGEST_FOCUS_PREP_FOR_SUBJECT',
+            })
+
     # Sort insights: warning (priority 0) > positive (priority 1) > info (priority 2), then by confidence desc
     severity_order = {'warning': 0, 'positive': 1, 'info': 2}
     insights.sort(key=lambda x: (severity_order.get(x['severity'], 3), -x.get('confidence', 0)))

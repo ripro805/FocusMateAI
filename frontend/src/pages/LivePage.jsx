@@ -51,6 +51,8 @@ export default function LivePage({
   lowPower = null,
   predictions = null,
   onApplyAdaptivePomodoro = null,
+  phoneDetection = null,
+  onTogglePhone = null,
 }) {
   const t = useT();
   const [showFramingGuide, setShowFramingGuide] = useState(false);
@@ -113,6 +115,10 @@ export default function LivePage({
             onOpenSettings={() => setIsSettingsOpen(true)}
             onReset={resetSession}
             isLoadingModel={isModelLoading}
+            phoneEnabled={Boolean(settings.phoneDetectionEnabled)}
+            onTogglePhone={onTogglePhone}
+            phoneAllowedMode={phoneDetection?.allowedMode || 'off'}
+            onSelectPhoneAllowedMode={phoneDetection?.setAllowMode}
           />
         </motion.div>
 
@@ -296,6 +302,10 @@ export default function LivePage({
                   isLookingAtScreen: engineState.isGazeOnScreen,
                 }}
                 isYawning={engineState.isYawning}
+                phoneState={phoneDetection?.status?.state || 'none'}
+                phoneConfidence={phoneDetection?.status?.confidence || 0}
+                phoneTracks={settings.phoneShowBoxes !== false ? (phoneDetection?.tracks || []) : []}
+                lang={settings.language || 'bn'}
               />
 
               {/* Hardware Acceleration & Pipeline Status Info */}

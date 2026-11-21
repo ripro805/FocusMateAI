@@ -23,6 +23,15 @@ export default function PrivacyPage() {
       purpose: 'Calculation of Eye Aspect Ratio (EAR) and Mouth Aspect Ratio (MAR)',
     },
     {
+      category: 'Optional On-Device Phone Detection',
+      description: 'Bounding boxes and numerical confidence scores for phone detection via EfficientDet-Lite0',
+      storedWhere: 'Ephemeral Browser RAM (Aggregate seconds in IndexedDB/PostgreSQL)',
+      sentToBackend: 'Aggregate seconds and episode count only (never images or video)',
+      sentToLlm: 'Weekly aggregate percentage only (with explicit consent)',
+      retention: 'Raw frames dropped immediately (~30ms); session aggregates kept until account deletion',
+      purpose: 'Helping students stay focused by gently noting phone usage in webcam view (opt-in only)',
+    },
+    {
       category: 'Personal Calibration Profile',
       description: 'Personalized numerical thresholds (e.g. baseline EAR=0.29, baseline MAR=0.18)',
       storedWhere: 'IndexedDB (Guest) / PostgreSQL (User)',

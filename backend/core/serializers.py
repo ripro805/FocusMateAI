@@ -7,6 +7,7 @@ class AppConfigSerializer(serializers.ModelSerializer):
         model = AppConfig
         fields = [
             'maintenance_mode',
+            'phone_detection_enabled',
             'coach_enabled',
             'social_enabled',
             'signup_enabled',
@@ -46,12 +47,20 @@ class DetectionFeedbackSerializer(serializers.ModelSerializer):
             'id',
             'alert_type',
             'alert_level',
+            'alert_kind',
             'verdict',
             'sensitivity',
             'reading_mode',
             'ear_value',
             'mar_value',
             'perclos_value',
+            'detector_model_version',
+            'cadence_hz',
+            'inference_ms_bucket',
+            'phone_conf',
+            'phone_box_area_pct',
+            'phone_box_motion',
+            'what_was_it',
             'created_at',
         ]
         read_only_fields = ['id', 'created_at']

@@ -90,6 +90,7 @@ export class AttentionEngine {
       [ATTENTION_STATES.FOCUSED]: 0,
       [ATTENTION_STATES.DISTRACTED]: 0,
       [ATTENTION_STATES.DROWSY]: 0,
+      phone: 0,
     };
     this.currentFocusStreak = 0;
     this.bestFocusStreak = 0;
@@ -134,10 +135,11 @@ export class AttentionEngine {
    * @param {number} [input.mar] - Mouth Aspect Ratio
    * @param {Array} [input.landmarks] - 478 MediaPipe landmarks (for gaze)
    * @param {boolean} input.faceFound - Face visibility boolean
+   * @param {Object|null} [input.phone] - Phone detection result: { state: 'none'|'visible_idle'|'in_use', confidence, allowed } or null
    * @param {number} [nowMs] - Timestamp (performance.now())
    * @returns {Object} Complete session state snapshot
    */
-  update({ ear, yaw, pitch, mar = 0.2, landmarks = null, faceFound }, nowMs = performance.now()) {
+  update({ ear, yaw, pitch, mar = 0.2, landmarks = null, faceFound, phone = null }, nowMs = performance.now()) {
     // 1. Delta Time
     let deltaSec = 0;
     if (this.lastUpdateTime !== null) {
@@ -249,6 +251,11 @@ export class AttentionEngine {
 
     // --- PRIORITY 2: DISTRACTION (Only if not already Drowsy) ---
     if (candidateState !== ATTENTION_STATES.DROWSY) {
+      // --- PHONE IN USE (overrides reading mode for distraction) ---
+      if (phone && phone.state === 'in_use' && !phone.allowed) {
+        candidateState = ATTENTION_STATES.DISTRACTED;
+        reasons.push('ফোন ব্যবহার হচ্ছে / Phone in use');
+      } else {
       if (!faceFound) {
         if (this.noFaceStartTime === null) {
           this.noFaceStartTime = nowMs;
@@ -291,6 +298,7 @@ export class AttentionEngine {
           reasons.push('Long reading session (10m+) - Remember to stretch');
         }
       }
+      } // end else (no phone in_use)
     }
 
     // --- PRIORITY 3: FOCUSED ---
@@ -321,6 +329,11 @@ export class AttentionEngine {
       this.totalActiveTime += deltaSec;
       if (this.timeInState[this.currentState] !== undefined) {
         this.timeInState[this.currentState] += deltaSec;
+      }
+
+      // Accumulate phone-in-use time (not allowed)
+      if (phone && phone.state === 'in_use' && !phone.allowed) {
+        this.timeInState.phone += deltaSec;
       }
 
       if (this.currentState === ATTENTION_STATES.FOCUSED) {
@@ -397,6 +410,8 @@ export class AttentionEngine {
       },
       timeline: [...this.timeline],
       faceFound,
+      phoneState: phone ? phone.state : 'none',
+      phoneSeconds: Math.round(this.timeInState.phone || 0),
     };
   }
 }

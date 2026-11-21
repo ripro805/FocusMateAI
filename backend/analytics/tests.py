@@ -355,3 +355,44 @@ class AnalyticsAPITests(APITestCase):
         url_daily = reverse('analytics-daily')
         with self.assertNumQueries(3):
             self.client.get(url_daily)
+
+    def test_phone_analytics_endpoint(self):
+        # Create a session with phone metrics
+        tz = ZoneInfo("Asia/Dhaka")
+        now = datetime.now(tz)
+        StudySession.objects.create(
+            client_id='99999999-9999-9999-9999-999999999999',
+            user=self.user,
+            started_at=now - timedelta(minutes=45),
+            ended_at=now,
+            duration_seconds=2700,
+            focused_seconds=2100,
+            distracted_seconds=600,
+            phone_seconds=240,
+            phone_count=2,
+            phone_detection_active_seconds=2700,
+            phone_frames_checked=8100,
+            phone_visible_idle_seconds=600,
+            phone_allowed_seconds=120,
+            phone_model_version='efficientdet-lite0-v1',
+            focus_score=78.0,
+            timeline='F' * 210 + 'D' * 60,
+        )
+
+        url = reverse('analytics-phone')
+        res = self.client.get(url, {'range': '7d'})
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        self.assertTrue(res.data['has_data'])
+        self.assertEqual(res.data['total_phone_seconds'], 240)
+        self.assertEqual(res.data['phone_sessions_count'], 1)
+        self.assertEqual(len(res.data['hourly']), 24)
+        self.assertIn('by_subject', res.data)
+        self.assertIn('trend', res.data)
+
+        # Cross-user isolation: other user sees 0 phone sessions
+        token_other = str(RefreshToken.for_user(self.other_user).access_token)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {token_other}')
+        res_other = self.client.get(url, {'range': '7d'})
+        self.assertEqual(res_other.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_other.data['phone_sessions_count'], 0)

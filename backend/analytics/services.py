@@ -53,6 +53,8 @@ class AnalyticsService:
             'focused_seconds', 'reading_seconds', 'distracted_seconds', 'drowsy_seconds', 'away_seconds',
             'focus_score', 'longest_focus_streak_seconds', 'blink_count', 'yawn_count', 'microsleep_count',
             'avg_perclos', 'max_perclos', 'alerts_level1', 'alerts_level2', 'alerts_level3',
+            'phone_seconds', 'phone_count', 'phone_detection_active_seconds', 'phone_frames_checked',
+            'phone_visible_idle_seconds', 'phone_allowed_seconds', 'phone_model_version',
             'timeline', 'subject_id', 'subject__name', 'subject__color'
         ).order_by('-started_at')[:5000]
 
@@ -76,7 +78,7 @@ class AnalyticsService:
 
             # Compute delta
             delta = {}
-            for key in ('total_seconds', 'focused_seconds', 'weighted_focus_score', 'sessions_count', 'avg_session_seconds', 'days_studied', 'goal_hit_days'):
+            for key in ('total_seconds', 'focused_seconds', 'weighted_focus_score', 'sessions_count', 'avg_session_seconds', 'days_studied', 'goal_hit_days', 'phone_seconds'):
                 c_val = curr_metrics.get(key)
                 p_val = prev_metrics.get(key)
                 if c_val is not None and p_val is not None:
@@ -115,6 +117,11 @@ class AnalyticsService:
                 'total_alerts': {'l1': 0, 'l2': 0, 'l3': 0, 'total': 0},
                 'days_studied': 0,
                 'goal_hit_days': 0,
+                'phone_seconds': 0,
+                'phone_share_of_distracted': 0.0,
+                'phone_seconds_per_study_hour': 0.0,
+                'sessions_with_phone_data': 0,
+                'sessions_without_phone_data': 0,
             }
 
         total_sec = sum(s.duration_seconds for s in sessions)
@@ -135,6 +142,12 @@ class AnalyticsService:
         l2 = sum(s.alerts_level2 for s in sessions)
         l3 = sum(s.alerts_level3 for s in sessions)
 
+        phone_sessions = [s for s in sessions if s.phone_seconds is not None]
+        phone_sec = sum(s.phone_seconds or 0 for s in phone_sessions)
+        distracted_sec = sum(s.distracted_seconds or 0 for s in sessions)
+        phone_share = round((phone_sec / distracted_sec * 100), 1) if distracted_sec > 0 else 0.0
+        phone_per_hour = round(phone_sec / (total_sec / 3600.0), 1) if total_sec > 0 else 0.0
+
         return {
             'total_seconds': total_sec,
             'focused_seconds': focused_sec,
@@ -153,6 +166,11 @@ class AnalyticsService:
             },
             'days_studied': days_studied,
             'goal_hit_days': goal_hit_days,
+            'phone_seconds': phone_sec,
+            'phone_share_of_distracted': phone_share,
+            'phone_seconds_per_study_hour': phone_per_hour,
+            'sessions_with_phone_data': len(phone_sessions),
+            'sessions_without_phone_data': len(sessions) - len(phone_sessions),
         }
 
     def get_daily(self, range_str: str = '30d', subject_id: int = None):
@@ -688,4 +706,99 @@ class AnalyticsService:
             'top_subject': top_subject,
             'insights': insights,
             'highlight_code': highlight_code,
+        }
+
+    def get_phone_analytics(self, range_str: str = '30d', subject_id: int = None):
+        """
+        Computes detailed phone analytics including hourly distribution,
+        per-subject rates, trend, and phone-free session statistics.
+        """
+        start_dt, end_dt, _, _, days_count = parse_date_range(range_str, self.tz)
+        sessions = list(self._get_base_queryset(range_str, subject_id, start_dt, end_dt))
+        phone_sessions = [s for s in sessions if s.phone_seconds is not None]
+
+        has_data = len(phone_sessions) > 0
+        total_phone_seconds = sum(s.phone_seconds or 0 for s in phone_sessions)
+        total_distracted_seconds = sum(s.distracted_seconds or 0 for s in phone_sessions)
+        avg_phone_rate_pct = round((total_phone_seconds / total_distracted_seconds * 100), 1) if total_distracted_seconds > 0 else 0.0
+        phone_free_sessions = sum(1 for s in phone_sessions if (s.phone_detection_active_seconds or 0) > 0 and (s.phone_seconds or 0) == 0)
+
+        # Hourly distribution from events (or fallback)
+        hourly = [{'hour': h, 'phone_seconds': 0, 'sessions': 0} for h in range(24)]
+
+        # Per-subject phone minutes per study hour
+        subject_map = {}
+        for s in phone_sessions:
+            sub_id = s.subject_id or 0
+            sub_name = s.subject.name if s.subject else 'Unassigned'
+            if sub_id not in subject_map:
+                subject_map[sub_id] = {'subject_id': sub_id, 'subject_name': sub_name, 'phone_seconds': 0, 'study_seconds': 0}
+            subject_map[sub_id]['phone_seconds'] += s.phone_seconds or 0
+            subject_map[sub_id]['study_seconds'] += s.duration_seconds or 0
+
+        by_subject = []
+        for sm in subject_map.values():
+            rate = round((sm['phone_seconds'] / sm['study_seconds'] * 100), 1) if sm['study_seconds'] > 0 else 0.0
+            by_subject.append({
+                'subject_id': sm['subject_id'],
+                'subject_name': sm['subject_name'],
+                'phone_rate_pct': rate,
+                'phone_seconds': sm['phone_seconds'],
+            })
+        by_subject.sort(key=lambda x: x['phone_rate_pct'], reverse=True)
+
+        session_ids = [s.id for s in phone_sessions]
+        events = SessionEvent.objects.filter(session_id__in=session_ids, type__in=['phone_start', 'phone_end']).order_by('offset_seconds')
+        approximate = False
+
+        if events.exists():
+            session_dict = {s.id: s for s in phone_sessions}
+            for ev in events:
+                sess = session_dict.get(ev.session_id)
+                if not sess:
+                    continue
+                ev_time = sess.started_at + timedelta(seconds=ev.offset_seconds)
+                local_time = ev_time.astimezone(self.tz)
+                h = local_time.hour
+                hourly[h]['sessions'] += 1
+            for s in phone_sessions:
+                local_start = s.started_at.astimezone(self.tz)
+                h = local_start.hour
+                hourly[h]['phone_seconds'] += s.phone_seconds or 0
+        else:
+            approximate = True
+            for s in phone_sessions:
+                local_start = s.started_at.astimezone(self.tz)
+                h = local_start.hour
+                hourly[h]['phone_seconds'] += s.phone_seconds or 0
+                hourly[h]['sessions'] += 1
+
+        # Daily trend
+        daily_map = {}
+        for s in phone_sessions:
+            local_date = s.started_at.astimezone(self.tz).date().isoformat()
+            if local_date not in daily_map:
+                daily_map[local_date] = {'phone_seconds': 0, 'distracted_seconds': 0}
+            daily_map[local_date]['phone_seconds'] += s.phone_seconds or 0
+            daily_map[local_date]['distracted_seconds'] += s.distracted_seconds or 0
+
+        trend = []
+        for d in sorted(daily_map.keys()):
+            dist = daily_map[d]['distracted_seconds']
+            p_sec = daily_map[d]['phone_seconds']
+            rate = round((p_sec / dist * 100), 1) if dist > 0 else 0.0
+            trend.append({'date': d, 'phone_rate_pct': rate, 'phone_minutes': round(p_sec / 60.0, 1)})
+
+        return {
+            'has_data': has_data,
+            'approximate': approximate,
+            'phone_sessions_count': len(phone_sessions),
+            'sessions_without_phone_data': len(sessions) - len(phone_sessions),
+            'total_phone_seconds': total_phone_seconds,
+            'avg_phone_rate_pct': avg_phone_rate_pct,
+            'phone_free_sessions': phone_free_sessions,
+            'phone_free_session_rate': round((phone_free_sessions / len(phone_sessions) * 100), 1) if phone_sessions else 0.0,
+            'hourly': hourly,
+            'by_subject': by_subject,
+            'trend': trend,
         }

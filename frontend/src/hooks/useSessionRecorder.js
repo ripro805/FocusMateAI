@@ -57,9 +57,9 @@ export function useSessionRecorder() {
     autosaveTimerRef.current = setInterval(saveDraft, DRAFT_AUTOSAVE_INTERVAL_MS);
   }, [saveDraft]);
 
-  const tick = useCallback((state, metrics) => {
+  const tick = useCallback((state, metrics, phone = null) => {
     if (recorderRef.current.isRecording) {
-      recorderRef.current.tick(Date.now(), state, metrics);
+      recorderRef.current.tick(Date.now(), state, metrics, phone);
     }
   }, []);
 

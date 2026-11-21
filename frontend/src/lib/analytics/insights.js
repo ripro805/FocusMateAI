@@ -324,6 +324,108 @@ export function generateInsights(data) {
     });
   }
 
+  // 12. Rule: PHONE_HIGH_SHARE
+  const phoneSeconds = data.phone_seconds || 0;
+  const distractedSeconds = data.distracted_seconds || 0;
+  const sessionsWithPhone = data.sessions_with_phone_data || 0;
+  if (sessionsWithPhone >= 5 && distractedSeconds >= 600 && phoneSeconds > 0) {
+    const phoneShare = (phoneSeconds / distractedSeconds) * 100;
+    if (phoneShare >= 20.0) {
+      insights.push({
+        code: 'PHONE_HIGH_SHARE',
+        severity: 'warning',
+        params: {
+          phone_share: Number(phoneShare.toFixed(1)),
+          phone_seconds: phoneSeconds,
+          distracted_seconds: distractedSeconds,
+        },
+        confidence: Math.min(1.0, Number((phoneSeconds / 1800.0).toFixed(2))),
+        suggestion: 'SUGGEST_MOVE_PHONE_OUT_OF_REACH',
+      });
+    }
+  }
+
+  // 13. Rule: PHONE_FREE_STREAK
+  const phoneFreeSessions = data.phone_free_sessions || 0;
+  if (phoneFreeSessions >= 3) {
+    insights.push({
+      code: 'PHONE_FREE_STREAK',
+      severity: 'positive',
+      params: {
+        phone_free_sessions: phoneFreeSessions,
+      },
+      confidence: 0.9,
+      suggestion: 'SUGGEST_CELEBRATE_PHONE_FREE',
+    });
+  }
+
+  // 14. Rule: PHONE_IMPROVING
+  const prevPeriod = data.previous;
+  const prevPhoneSec = prevPeriod ? prevPeriod.phone_seconds : null;
+  if (prevPhoneSec !== null && prevPhoneSec !== undefined && prevPhoneSec > 0 && phoneSeconds !== null) {
+    if (phoneSeconds < prevPhoneSec) {
+      insights.push({
+        code: 'PHONE_IMPROVING',
+        severity: 'info',
+        params: {
+          current_phone_seconds: phoneSeconds,
+          previous_phone_seconds: prevPhoneSec,
+          reduction_pct: Number((((prevPhoneSec - phoneSeconds) / prevPhoneSec) * 100).toFixed(1)),
+        },
+        confidence: 0.85,
+        suggestion: 'SUGGEST_MAINTAIN_POCKET_HABIT',
+      });
+    }
+  }
+
+  // 15. Rule: PHONE_TIME_WINDOW
+  const phoneHourly = data.phone_hourly || [];
+  if (phoneHourly.length === 24 && phoneSeconds >= 600) {
+    let peakH = 0;
+    let peakSec = 0;
+    for (let h = 0; h < 24; h++) {
+      const s = phoneHourly[h]?.phone_seconds || 0;
+      if (s > peakSec) {
+        peakSec = s;
+        peakH = h;
+      }
+    }
+    if (peakSec >= phoneSeconds * 0.3) {
+      insights.push({
+        code: 'PHONE_TIME_WINDOW',
+        severity: 'info',
+        params: {
+          start_hour: peakH,
+          end_hour: (peakH + 1) % 24,
+          phone_seconds: peakSec,
+        },
+        confidence: 0.85,
+        suggestion: 'SUGGEST_PHONE_LOCKER_IN_WINDOW',
+      });
+    }
+  }
+
+  // 16. Rule: PHONE_SUBJECT_LINK
+  const phoneBySubject = data.phone_by_subject || [];
+  if (phoneBySubject.length >= 2) {
+    const sortedPbs = [...phoneBySubject].sort((a, b) => (b.phone_rate_pct || 0) - (a.phone_rate_pct || 0));
+    const highestSub = sortedPbs[0];
+    const lowestSub = sortedPbs[sortedPbs.length - 1];
+    if ((highestSub.phone_rate_pct || 0) >= Math.max(10.0, (lowestSub.phone_rate_pct || 0) * 2)) {
+      insights.push({
+        code: 'PHONE_SUBJECT_LINK',
+        severity: 'warning',
+        params: {
+          subject_name: highestSub.subject_name || 'Subject',
+          phone_rate_pct: Number((highestSub.phone_rate_pct || 0).toFixed(1)),
+          comparison_rate_pct: Number((lowestSub.phone_rate_pct || 0).toFixed(1)),
+        },
+        confidence: 0.8,
+        suggestion: 'SUGGEST_FOCUS_PREP_FOR_SUBJECT',
+      });
+    }
+  }
+
   // Sort: warning (0) > positive (1) > info (2), then confidence desc
   const severityOrder = { warning: 0, positive: 1, info: 2 };
   insights.sort((a, b) => {

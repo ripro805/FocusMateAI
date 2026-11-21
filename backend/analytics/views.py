@@ -142,3 +142,13 @@ class WeeklyReportView(APIView):
         service = AnalyticsService(request.user)
         data = service.get_weekly_report(week_str)
         return Response(data, status=status.HTTP_200_OK)
+
+
+class PhoneView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        range_str, subject_id = parse_common_query_params(request)
+        service = AnalyticsService(request.user)
+        data = service.get_phone_analytics(range_str, subject_id)
+        return Response(data, status=status.HTTP_200_OK)

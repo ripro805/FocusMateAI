@@ -30,7 +30,12 @@ export function ControlBar({
   onOpenSettings,
   onReset,
   isLoadingModel,
+  phoneEnabled = false,
+  onTogglePhone = null,
+  phoneAllowedMode = 'off',
+  onSelectPhoneAllowedMode = null,
 }) {
+  const [showPhoneMenu, setShowPhoneMenu] = React.useState(false);
   return (
     <div className="w-full cyber-glass rounded-2xl p-4 border border-cyan-500/25 flex flex-wrap items-center justify-between gap-4 shadow-xl shadow-cyan-950/30">
       {/* Left Action: Start / Stop Big Button + Subject Picker + Reset */}
@@ -124,6 +129,68 @@ export function ControlBar({
           <span className="hidden sm:inline">Privacy:</span>
           <span>{privacyMode ? 'ON' : 'OFF'}</span>
         </button>
+
+        {/* Phone Detection Quick Menu */}
+        {onTogglePhone && (
+          <div className="relative">
+            <button
+              onClick={() => setShowPhoneMenu(!showPhoneMenu)}
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono font-medium border transition-all duration-200 ${
+                phoneEnabled
+                  ? 'bg-amber-950/70 border-amber-500 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+                  : 'bg-navy-900/60 border-slate-700 hover:border-slate-600 text-slate-400'
+              }`}
+              title="Phone Detection and Allowed Mode Menu"
+            >
+              <span>📱</span>
+              <span className="hidden sm:inline">Phone:</span>
+              <span className="font-bold">{phoneEnabled ? (phoneAllowedMode !== 'off' ? `ALLOWED` : 'ON') : 'OFF'}</span>
+            </button>
+
+            {showPhoneMenu && (
+              <div className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-slate-900 border border-amber-500/30 shadow-2xl p-2 z-50 text-xs font-mono space-y-1">
+                <button
+                  onClick={() => {
+                    onTogglePhone(!phoneEnabled);
+                    setShowPhoneMenu(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-800 text-white flex justify-between items-center"
+                >
+                  <span>Phone Detection</span>
+                  <span className={phoneEnabled ? 'text-amber-400 font-bold' : 'text-slate-500'}>
+                    {phoneEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+                {phoneEnabled && onSelectPhoneAllowedMode && (
+                  <div className="border-t border-slate-800 pt-1 mt-1 space-y-0.5">
+                    <span className="text-[10px] text-slate-400 px-2 block">Phone Allowed Mode:</span>
+                    {[
+                      { key: 'off', label: 'Off (Detect Distraction)' },
+                      { key: '5min', label: 'Allow 5 mins' },
+                      { key: '15min', label: 'Allow 15 mins' },
+                      { key: 'until_end', label: 'Allow Until End' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.key}
+                        onClick={() => {
+                          onSelectPhoneAllowedMode(opt.key);
+                          setShowPhoneMenu(false);
+                        }}
+                        className={`w-full text-left px-2 py-1 rounded text-[11px] ${
+                          phoneAllowedMode === opt.key
+                            ? 'bg-amber-500/20 text-amber-300 font-bold'
+                            : 'hover:bg-slate-800 text-slate-300'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Recalibrate Button */}
         <button

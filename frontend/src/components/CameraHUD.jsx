@@ -12,6 +12,8 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { GazeIndicator } from './GazeIndicator';
+import { PhoneChip } from './phone/PhoneChip';
+import { PhoneBoundingBox } from './phone/PhoneBoundingBox';
 
 export function CameraHUD({
   videoRef,
@@ -29,6 +31,10 @@ export function CameraHUD({
   mar = 0,
   gaze = null,
   isYawning = false,
+  phoneState = 'none',
+  phoneConfidence = 0,
+  phoneTracks = [],
+  lang = 'bn',
 }) {
   return (
     <div className="relative w-full aspect-[4/3] max-w-[640px] mx-auto rounded-2xl overflow-hidden cyber-glass border border-cyan-500/30 shadow-2xl shadow-cyan-950/50 bg-[#070b18]">
@@ -81,6 +87,9 @@ export function CameraHUD({
           isActive ? 'block' : 'hidden'
         }`}
       />
+
+      {/* Phone Bounding Box Overlay */}
+      {isActive && <PhoneBoundingBox tracks={phoneTracks} privacyMode={privacyMode} />}
 
       {/* Sci-Fi Scanning Laser Line */}
       {isActive && <div className="hud-scanline z-20" />}
@@ -189,6 +198,9 @@ export function CameraHUD({
                     <span>Low Light Environment</span>
                   </motion.div>
                 )}
+
+                {/* Phone Detection Chip */}
+                <PhoneChip state={phoneState} confidence={phoneConfidence} isPrivacyMode={privacyMode} lang={lang} />
               </AnimatePresence>
             </div>
           </div>

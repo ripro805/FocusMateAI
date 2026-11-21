@@ -224,6 +224,34 @@ class Command(BaseCommand):
 
                 computed_score = round(((focused_sec + reading_sec) / duration_sec) * 100.0, 1)
 
+                phone_sec = None
+                phone_cnt = None
+                phone_act = None
+                phone_frames = None
+                phone_idle = None
+                phone_allowed = None
+                phone_ver = None
+
+                # Seed phone detection on ~60% of sessions
+                if prng.random() < 0.6:
+                    phone_act = duration_sec
+                    phone_frames = int(duration_sec * 2.5)
+                    phone_ver = 'efficientdet-lite0-v1'
+                    start_h = start_dt.hour
+                    if subj_name == "Physics Mechanics":
+                        phone_sec = 0
+                        phone_cnt = 0
+                    elif 15 <= start_h <= 17:
+                        phone_sec = min(distracted_sec, int(distracted_sec * 0.6) + 30)
+                        phone_cnt = max(1, phone_sec // 45)
+                    elif prng.random() < 0.4:
+                        phone_sec = 0
+                        phone_cnt = 0
+                    else:
+                        phone_sec = min(distracted_sec, prng.randint(10, max(15, distracted_sec)))
+                        phone_cnt = max(1, phone_sec // 60)
+                    phone_idle = prng.randint(0, 120)
+
                 session = StudySession(
                     id=uuid.uuid4(),
                     client_id=uuid.uuid4(),
@@ -247,6 +275,13 @@ class Command(BaseCommand):
                     alerts_level1=l1,
                     alerts_level2=l2,
                     alerts_level3=l3,
+                    phone_seconds=phone_sec,
+                    phone_count=phone_cnt,
+                    phone_detection_active_seconds=phone_act,
+                    phone_frames_checked=phone_frames,
+                    phone_visible_idle_seconds=phone_idle,
+                    phone_allowed_seconds=phone_allowed,
+                    phone_model_version=phone_ver,
                     sensitivity="medium",
                     gentle_mode=False,
                     calibrated=True,
@@ -284,6 +319,22 @@ class Command(BaseCommand):
                             offset_seconds=0,
                             payload={"break_duration": 300}
                         ))
+
+                if phone_sec and phone_sec > 0:
+                    start_off = int(duration_sec * 0.4)
+                    end_off = min(duration_sec - 10, start_off + phone_sec)
+                    events_to_create.append(SessionEvent(
+                        session=session,
+                        type="phone_start",
+                        offset_seconds=start_off,
+                        payload={"confidence": 0.82}
+                    ))
+                    events_to_create.append(SessionEvent(
+                        session=session,
+                        type="phone_end",
+                        offset_seconds=end_off,
+                        payload={"duration_seconds": phone_sec}
+                    ))
 
                 if yawns > 0:
                     for _ in range(yawns):

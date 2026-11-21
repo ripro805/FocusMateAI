@@ -86,8 +86,12 @@ export function useAttentionEngine({
   manualReadingMode = false,
   onFrameData = null, // for calibration wizard sample feeding
   targetFps = null, // Module 7 Desk Stand: e.g. 10 FPS throttle
+  phone = null,
+  onVideoFrame = null,
 }) {
   const engineRef = useRef(new AttentionEngine());
+  const phoneRef = useRef(phone);
+  phoneRef.current = phone;
   const rafIdRef = useRef(null);
   const timeoutIdRef = useRef(null);
   const lastFrameTimeRef = useRef(0);
@@ -268,8 +272,25 @@ export function useAttentionEngine({
             drawFaceMesh(ctx, landmarks, w, h, privacyMode);
           }
         }
+
+        // Notify video frame for phone detector
+        if (onVideoFrame) {
+          let minX = 1; let minY = 1; let maxX = 0; let maxY = 0;
+          for (let i = 0; i < landmarks.length; i++) {
+            const p = landmarks[i];
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+          }
+          const faceBox = { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+          onVideoFrame(video, faceBox, { w, h });
+        }
       } else {
         faceFound = false;
+        if (onVideoFrame) {
+          onVideoFrame(video, null, { w, h });
+        }
         if (canvas) {
           const ctx = canvas.getContext('2d');
           if (ctx) {
@@ -286,7 +307,7 @@ export function useAttentionEngine({
 
     // Update Attention Engine
     const snapshot = engineRef.current.update(
-      { ear, yaw, pitch, mar, landmarks, faceFound },
+      { ear, yaw, pitch, mar, landmarks, faceFound, phone: phoneRef.current },
       timestamp
     );
 

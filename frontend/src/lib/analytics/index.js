@@ -730,3 +730,77 @@ export function decodeTimeline(session) {
     moments,
   };
 }
+
+export function computePhoneAnalytics(sessions = [], rangeStr = '30d', subjectId = null, tz = 'Asia/Dhaka') {
+  const { start, end } = parseDateRange(rangeStr, tz);
+  const currentSessions = filterSessions(sessions, start, end, subjectId);
+  const phoneSessions = currentSessions.filter((s) => s.phone_seconds !== null && s.phone_seconds !== undefined);
+
+  const hasData = phoneSessions.length > 0;
+  const totalPhoneSeconds = phoneSessions.reduce((acc, s) => acc + (s.phone_seconds || 0), 0);
+  const totalDistractedSeconds = phoneSessions.reduce((acc, s) => acc + (s.distracted_seconds || 0), 0);
+  const avgPhoneRatePct = totalDistractedSeconds > 0
+    ? Number(((totalPhoneSeconds / totalDistractedSeconds) * 100).toFixed(1))
+    : 0.0;
+  const phoneFreeSessions = phoneSessions.filter(
+    (s) => (s.phone_detection_active_seconds || 0) > 0 && (s.phone_seconds || 0) === 0
+  ).length;
+
+  const hourly = Array.from({ length: 24 }, (_, h) => ({ hour: h, phone_seconds: 0, sessions: 0 }));
+  const subjectMap = {};
+
+  for (const s of phoneSessions) {
+    const subId = s.subject_id || (s.subject ? s.subject.id : 0) || 0;
+    const subName = s.subject_name || (s.subject ? s.subject.name : 'Unassigned') || 'Unassigned';
+    if (!subjectMap[subId]) {
+      subjectMap[subId] = { subject_id: subId, subject_name: subName, phone_seconds: 0, study_seconds: 0 };
+    }
+    subjectMap[subId].phone_seconds += s.phone_seconds || 0;
+    subjectMap[subId].study_seconds += s.duration_seconds || 0;
+
+    const startH = new Date(s.started_at).getHours();
+    hourly[startH].phone_seconds += s.phone_seconds || 0;
+    hourly[startH].sessions += 1;
+  }
+
+  const bySubject = Object.values(subjectMap).map((sm) => ({
+    subject_id: sm.subject_id,
+    subject_name: sm.subject_name,
+    phone_rate_pct: sm.study_seconds > 0 ? Number(((sm.phone_seconds / sm.study_seconds) * 100).toFixed(1)) : 0.0,
+    phone_seconds: sm.phone_seconds,
+  })).sort((a, b) => b.phone_rate_pct - a.phone_rate_pct);
+
+  const dailyMap = {};
+  for (const s of phoneSessions) {
+    const dStr = getLocalDate(s.started_at, tz);
+    if (!dailyMap[dStr]) dailyMap[dStr] = { phone_seconds: 0, distracted_seconds: 0 };
+    dailyMap[dStr].phone_seconds += s.phone_seconds || 0;
+    dailyMap[dStr].distracted_seconds += s.distracted_seconds || 0;
+  }
+
+  const trend = Object.keys(dailyMap).sort().map((d) => {
+    const dist = dailyMap[d].distracted_seconds;
+    const pSec = dailyMap[d].phone_seconds;
+    return {
+      date: d,
+      phone_rate_pct: dist > 0 ? Number(((pSec / dist) * 100).toFixed(1)) : 0.0,
+      phone_minutes: Number((pSec / 60).toFixed(1)),
+    };
+  });
+
+  return {
+    has_data: hasData,
+    approximate: false,
+    phone_sessions_count: phoneSessions.length,
+    sessions_without_phone_data: currentSessions.length - phoneSessions.length,
+    total_phone_seconds: totalPhoneSeconds,
+    avg_phone_rate_pct: avgPhoneRatePct,
+    phone_free_sessions: phoneFreeSessions,
+    phone_free_session_rate: phoneSessions.length > 0
+      ? Number(((phoneFreeSessions / phoneSessions.length) * 100).toFixed(1))
+      : 0.0,
+    hourly,
+    by_subject: bySubject,
+    trend,
+  };
+}

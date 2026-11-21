@@ -59,6 +59,11 @@ import { useLowPowerMode } from './hooks/useLowPowerMode';
 import { useCoachPredictions } from './hooks/useCoachPredictions';
 import { useT } from './i18n/I18nContext';
 
+// Module 9 On-Device Phone Detection
+import { usePhoneDetection } from './hooks/usePhoneDetection';
+import { PhoneConsentDialog } from './components/phone/PhoneConsentDialog';
+const LabPhonePage = import.meta.env.DEV ? lazy(() => import('./pages/LabPhonePage').then((m) => ({ default: m.LabPhonePage }))) : null;
+
 // Page Components
 import LivePage from './pages/LivePage';
 import LandingPage from './pages/LandingPage';
@@ -126,6 +131,34 @@ function AppContent() {
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [summaryData, setSummaryData] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
+  const [showPhoneConsent, setShowPhoneConsent] = useState(false);
+
+  // Module 9 Phone Detection Hook
+  const phoneDetection = usePhoneDetection({
+    enabled: Boolean(settings.phoneDetectionEnabled),
+    sensitivity: settings.phoneSensitivity || 'medium',
+    lowPowerMode: lowPower.isLowPowerMode,
+  });
+
+  const handleTogglePhoneDetection = (desiredState) => {
+    const next = desiredState !== undefined ? desiredState : !settings.phoneDetectionEnabled;
+    if (next && !settings.phoneConsentSeen) {
+      setShowPhoneConsent(true);
+    } else {
+      handleUpdateSetting('phoneDetectionEnabled', next);
+    }
+  };
+
+  const handleAcceptPhoneConsent = () => {
+    handleUpdateSetting('phoneConsentSeen', true);
+    handleUpdateSetting('phoneDetectionEnabled', true);
+    setShowPhoneConsent(false);
+  };
+
+  const handleDeclinePhoneConsent = () => {
+    handleUpdateSetting('phoneDetectionEnabled', false);
+    setShowPhoneConsent(false);
+  };
 
   // Module 5 Gamification & Pomodoro State
   const gamification = useGamification();
@@ -215,6 +248,14 @@ function AppContent() {
     manualReadingMode: settings.readingMode === 'always',
     onFrameData: feedFrame,
     targetFps: lowPower.isLowPowerMode ? 10 : null,
+    phone: {
+      state: phoneDetection.status?.state,
+      confidence: phoneDetection.status?.confidence,
+      isAllowed: phoneDetection.isAllowed,
+      isDetectorActive: Boolean(settings.phoneDetectionEnabled) && phoneDetection.isReady,
+      tracks: phoneDetection.tracks,
+    },
+    onVideoFrame: phoneDetection.processFrame,
   });
 
   // 6. Session Recording & Crash Recovery Hook
@@ -236,15 +277,26 @@ function AppContent() {
   const prevMicrosleepRef = useRef(false);
   const prevReadingModeRef = useRef(false);
   const prevAlertRef = useRef(null);
+  const prevPhoneAllowedRef = useRef(phoneDetection.allowedMode);
 
   // Live recording updates during camera session
   useEffect(() => {
     if (isCameraActive && isRecording) {
-      tickRecording(engineState.state, {
-        perclos: engineState.perclos,
-        ear: engineState.smoothedEAR,
-        mar: engineState.mar,
-      });
+      tickRecording(
+        engineState.state,
+        {
+          perclos: engineState.perclos,
+          ear: engineState.smoothedEAR,
+          mar: engineState.mar,
+        },
+        {
+          isDetectorActive: Boolean(settings.phoneDetectionEnabled) && phoneDetection.isReady,
+          state: phoneDetection.status?.state,
+          confidence: phoneDetection.status?.confidence,
+          allowed: phoneDetection.isAllowed,
+          modelVersion: phoneDetection.modelVersion,
+        }
+      );
 
       // Track blinks
       if (engineState.blinkCount > prevBlinkCountRef.current) {
@@ -281,6 +333,18 @@ function AppContent() {
       prevAlertRef.current = activeAlert;
     }
   }, [isRecording, activeAlert, recordEvent]);
+
+  // Track phone allowed mode transitions
+  useEffect(() => {
+    if (isRecording && phoneDetection.allowedMode !== prevPhoneAllowedRef.current) {
+      if (phoneDetection.allowedMode !== 'off') {
+        recordEvent('phone_allowed_on', { mode: phoneDetection.allowedMode });
+      } else {
+        recordEvent('phone_allowed_off');
+      }
+      prevPhoneAllowedRef.current = phoneDetection.allowedMode;
+    }
+  }, [isRecording, phoneDetection.allowedMode, recordEvent]);
 
   // Tab visibility change events
   useEffect(() => {
@@ -570,7 +634,17 @@ function AppContent() {
         onResetDefaults={handleResetDefaults}
         onOpenCalibration={handleOpenCalibration}
         onOpenDebug={() => setIsDebugOpen(true)}
+        onTogglePhone={handleTogglePhoneDetection}
       />
+
+      {/* Phone Detection Consent Dialog */}
+      {showPhoneConsent && (
+        <PhoneConsentDialog
+          onAccept={handleAcceptPhoneConsent}
+          onDecline={handleDeclinePhoneConsent}
+          lang={settings.language || 'bn'}
+        />
+      )}
 
       {/* Floating Telemetry Debug Panel [D] */}
       <DebugPanel
@@ -946,9 +1020,22 @@ function AppContent() {
                   localStorage.setItem('focusmate_pomodoro_work_duration', String(mins));
                 } catch {}
               }}
+              phoneDetection={phoneDetection}
+              onTogglePhone={handleTogglePhoneDetection}
             />
           }
         />
+
+        {import.meta.env.DEV && LabPhonePage && (
+          <Route
+            path="/app/lab/phone"
+            element={
+              <Suspense fallback={<PageLoadingFallback />}>
+                <LabPhonePage />
+              </Suspense>
+            }
+          />
+        )}
 
         <Route
           path="/app/dashboard"

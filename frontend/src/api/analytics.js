@@ -65,3 +65,9 @@ export async function getWeeklyReport(week = null) {
   const qs = query.toString();
   return await apiFetch(qs ? `/api/v1/analytics/weekly-report/?${qs}` : '/api/v1/analytics/weekly-report/');
 }
+
+export async function getPhoneAnalytics(range = '30d', subject = null) {
+  const query = new URLSearchParams({ range });
+  if (subject !== null && subject !== undefined) query.append('subject', subject);
+  return await apiFetch(`/api/v1/analytics/phone/?${query.toString()}`);
+}

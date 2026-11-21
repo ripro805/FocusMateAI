@@ -15,6 +15,7 @@ from .views import (
     SessionTimelineView,
     InsightsView,
     WeeklyReportView,
+    PhoneView,
 )
 
 urlpatterns = [
@@ -29,4 +30,5 @@ urlpatterns = [
     path('session/<uuid:pk>/timeline/', SessionTimelineView.as_view(), name='analytics-session-timeline'),
     path('insights/', InsightsView.as_view(), name='analytics-insights'),
     path('weekly-report/', WeeklyReportView.as_view(), name='analytics-weekly-report'),
+    path('phone/', PhoneView.as_view(), name='analytics-phone'),
 ]

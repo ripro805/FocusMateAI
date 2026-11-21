@@ -32,6 +32,11 @@ export const DEFAULT_SETTINGS = {
   language: 'bn', // 'bn' | 'en'
   readingModeManual: false,
   privacyMode: false,
+  phoneDetectionEnabled: false,
+  phoneSensitivity: 'medium',
+  phoneAlertsEnabled: true,
+  phoneShowBoxes: true,
+  phoneConsentSeen: false,
 };
 
 /**

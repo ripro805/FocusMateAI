@@ -9,6 +9,7 @@ class AppConfig(models.Model):
     Cached for 5 minutes; allows operations team to toggle features or declare maintenance.
     """
     maintenance_mode = models.BooleanField(default=False)
+    phone_detection_enabled = models.BooleanField(default=True)
     coach_enabled = models.BooleanField(default=True)
     social_enabled = models.BooleanField(default=True)
     signup_enabled = models.BooleanField(default=True)
@@ -106,6 +107,19 @@ class DetectionFeedback(models.Model):
     verdict = models.CharField(max_length=20, choices=VERDICT_CHOICES)
     sensitivity = models.CharField(max_length=20, default='medium')
     reading_mode = models.BooleanField(default=False)
+    alert_kind = models.CharField(max_length=20, choices=[('face', 'Face Alert'), ('phone', 'Phone Alert')], default='face')
+    detector_model_version = models.CharField(max_length=24, null=True, blank=True)
+    cadence_hz = models.FloatField(null=True, blank=True)
+    inference_ms_bucket = models.CharField(max_length=20, null=True, blank=True)
+    phone_conf = models.FloatField(null=True, blank=True)
+    phone_box_area_pct = models.FloatField(null=True, blank=True)
+    phone_box_motion = models.FloatField(null=True, blank=True)
+    what_was_it = models.CharField(max_length=40, null=True, blank=True, choices=[
+        ('not_a_phone', 'Not a Phone / False Positive'),
+        ('phone_idle_on_desk', 'Phone Idle On Desk'),
+        ('phone_for_study', 'Used Phone for Study'),
+        ('other', 'Other'),
+    ])
     ear_value = models.FloatField(null=True, blank=True)
     mar_value = models.FloatField(null=True, blank=True)
     perclos_value = models.FloatField(null=True, blank=True)

@@ -47,6 +47,7 @@ export const QUEST_TYPES = [
   'LONG_SESSION',
   'TAKE_A_BREAK',
   'CALIBRATED_SESSION',
+  'PHONE_FREE_SESSION',
 ];
 
 export const BADGE_DEFINITIONS = [
@@ -75,6 +76,8 @@ export const BADGE_DEFINITIONS = [
   { code: 'COMEBACK', tier: 'SILVER', hidden: true },
   { code: 'CALIBRATED', tier: 'BRONZE', hidden: false },
   { code: 'PERFECT_DAY', tier: 'GOLD', hidden: false },
+  { code: 'PHONE_FREE_FOCUS', tier: 'BRONZE', hidden: false, name_en: 'Phone-Free Focus', name_bn: 'ফোনমুক্ত মনোযোগ' },
+  { code: 'POCKET_PRO', tier: 'SILVER', hidden: false, name_en: 'Pocket Pro', name_bn: 'পকেট প্রো' },
 ];
 
 export const BADGE_MAP = Object.fromEntries(BADGE_DEFINITIONS.map((b) => [b.code, b]));

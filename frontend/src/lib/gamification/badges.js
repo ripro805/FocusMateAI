@@ -222,6 +222,30 @@ export function evaluateBadges(
       targetVal = 1;
       currentVal = perfectDaysCount;
       earned = currentVal >= targetVal;
+    } else if (code === 'PHONE_FREE_FOCUS') {
+      targetVal = 1;
+      const matching = sessions.filter(
+        (s) =>
+          (s.duration_seconds || 0) >= 1500 &&
+          ((s.focused_seconds || 0) + (s.reading_seconds || 0)) / (s.duration_seconds || 1) * 100 >= 70.0 &&
+          (s.phone_detection_active_seconds || 0) >= (s.duration_seconds || 0) * 0.9 &&
+          (s.phone_seconds || 0) === 0
+      );
+      currentVal = matching.length;
+      earned = currentVal >= targetVal;
+      if (earned) awardedSessionId = String(matching[0].id || matching[0].client_id);
+    } else if (code === 'POCKET_PRO') {
+      targetVal = 10;
+      const matching = sessions.filter(
+        (s) =>
+          (s.duration_seconds || 0) >= 1500 &&
+          ((s.focused_seconds || 0) + (s.reading_seconds || 0)) / (s.duration_seconds || 1) * 100 >= 70.0 &&
+          (s.phone_detection_active_seconds || 0) >= (s.duration_seconds || 0) * 0.9 &&
+          (s.phone_seconds || 0) === 0
+      );
+      currentVal = matching.length;
+      earned = currentVal >= targetVal;
+      if (earned && matching.length >= 10) awardedSessionId = String(matching[9].id || matching[9].client_id);
     }
 
     const progress =

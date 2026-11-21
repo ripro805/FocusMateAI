@@ -50,6 +50,15 @@ FocusMate AI is a production-ready, real-time attention, drowsiness, and fatigue
    - Automated database backup and restore verification drills.
    - Animated public landing page and comprehensive transparency legal pages (`/privacy`, `/terms`, `/safety`).
    - Performance budget enforcement: App chunk 340 KB (< 350 KB), CSS 86 KB (< 120 KB).
+8. **Optional On-Device Phone Detection (Module 9):**
+   - In-browser TensorFlow Lite object detector using `@mediapipe/tasks-vision` ObjectDetector with `efficientdet_lite0.tflite`.
+   - Strict privacy: Runs 100% on-device in WebAssembly/WebWorker. Zero camera frames or images transmitted or saved.
+   - Opt-in default OFF with first-time educational consent dialog.
+   - Non-punitive: Phone use gently informs AttentionEngine but never deducts XP, resets streaks, or reduces Focus Score.
+   - Adaptive cadence (3 Hz desktop, 1-2 Hz under load/battery), IoU + centroid tracking, and false alarm mitigations (aspect ratio, face overlap).
+   - "Phone Allowed" temporary exemption modes for music, calls, study timers, or emergencies.
+   - Deep analytics (hour-by-hour breakdown, subject links) and phone-free quests & badges (`PHONE_FREE_FOCUS`, `POCKET_PRO`).
+   - Architectural isolation: Phone usage data is strictly forbidden from circles, public leaderboards, parent reports, and share cards.
 
 ---
 

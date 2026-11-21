@@ -1,0 +1,33 @@
+# FocusMate AI - Third Party Software Notices
+
+FocusMate AI relies on the following open source packages and pretrained machine learning models:
+
+## Pretrained Vision Models
+- **Google MediaPipe FaceLandmarker** (`face_landmarker.task`)
+  - License: Apache License 2.0
+  - Source: https://github.com/google-ai-edge/mediapipe
+  - Copyright: Google LLC
+- **Google MediaPipe EfficientDet-Lite0 Object Detector** (`efficientdet_lite0.tflite`)
+  - License: Apache License 2.0
+  - Source: Google AI Edge MediaPipe Model Zoo
+  - Copyright: Google LLC
+  - Category: Cell phone detection (Category index 77)
+
+## Frontend Libraries (JavaScript / WebAssembly)
+- **@mediapipe/tasks-vision** (Apache-2.0)
+- **React & React DOM** (MIT)
+- **React Router** (MIT)
+- **Framer Motion** (MIT)
+- **Tailwind CSS & Autoprefixer** (MIT)
+- **Recharts** (MIT)
+- **Vite & Rollup** (MIT)
+- **Vitest** (MIT)
+- **Playwright** (Apache-2.0)
+
+## Backend Frameworks (Python)
+- **Django** (BSD-3-Clause)
+- **Django REST Framework** (BSD-3-Clause)
+- **Channels & Daphne** (BSD-3-Clause)
+- **djangorestframework-simplejwt** (MIT)
+- **django-filter** (BSD-3-Clause)
+- **drf-spectacular** (BSD-3-Clause)

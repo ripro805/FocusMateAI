@@ -154,6 +154,11 @@ export class AlertManager {
     this.lastAlertType = null;
     this.level3Timestamps = [];
     this.isBreakSuggested = false;
+    // Phone alert state
+    this.phoneConditionStartTime = null;
+    this.phoneAlertLevel = ALERT_LEVELS.NONE;
+    this.lastPhoneAlertTimestamp = 0;
+    this.phoneRecoveryChimePlayed = false;
     this.soundEngine.unlock();
   }
 
@@ -164,6 +169,8 @@ export class AlertManager {
     this.currentAlertLevel = ALERT_LEVELS.NONE;
     this.activeCondition = null;
     this.conditionStartTime = null;
+    this.phoneConditionStartTime = null;
+    this.phoneAlertLevel = ALERT_LEVELS.NONE;
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
@@ -186,17 +193,70 @@ export class AlertManager {
    * 
    * @param {string} engineState - 'focused' | 'distracted' | 'drowsy' | 'idle'
    * @param {string[]} reasons - Explanatory reasons for the state
+   * @param {string} [phoneState] - 'none' | 'visible_idle' | 'in_use'
+   * @param {boolean} [phoneAllowed] - Whether phone use is currently allowed
    * @returns {Object} Active alert state to be consumed by UI overlay
    */
-  update(engineState, reasons = []) {
+  update(engineState, reasons = [], phoneState = 'none', phoneAllowed = false) {
     const now = this.clock();
+
+    // Ensure phone state is initialized (for sessions started before phone support)
+    if (this.phoneConditionStartTime === undefined) {
+      this.phoneConditionStartTime = null;
+      this.phoneAlertLevel = ALERT_LEVELS.NONE;
+      this.lastPhoneAlertTimestamp = 0;
+      this.phoneRecoveryChimePlayed = false;
+    }
 
     // 1. Initial 5-second silence period
     if (this.sessionStartTime !== null && (now - this.sessionStartTime < this.initialSilenceMs)) {
       return this._makeResult(ALERT_LEVELS.NONE, null, 'Initial warmup period');
     }
 
-    // 2. Recovery Condition: student is back to FOCUSED
+    // 2. Phone alert processing (independent ladder)
+    const isPhoneInUse = phoneState === 'in_use' && !phoneAllowed && engineState !== ATTENTION_STATES.DROWSY;
+
+    if (isPhoneInUse) {
+      if (this.phoneConditionStartTime === null) {
+        this.phoneConditionStartTime = now;
+        this.phoneRecoveryChimePlayed = false;
+      }
+      const phoneDuration = (now - this.phoneConditionStartTime) / 1000;
+      const phoneTimeSinceLastAlert = now - (this.lastPhoneAlertTimestamp || 0);
+      const phoneCooldownMs = 60000; // 60s cooldown
+
+      let targetPhoneLevel = ALERT_LEVELS.NONE;
+      if (phoneDuration >= 45) {
+        targetPhoneLevel = this.gentleMode ? ALERT_LEVELS.LEVEL_1 : ALERT_LEVELS.LEVEL_3;
+      } else if (phoneDuration >= 20) {
+        targetPhoneLevel = this.gentleMode ? ALERT_LEVELS.LEVEL_1 : ALERT_LEVELS.LEVEL_2;
+      } else if (phoneDuration >= 6) {
+        targetPhoneLevel = ALERT_LEVELS.LEVEL_1;
+      }
+
+      if (targetPhoneLevel > ALERT_LEVELS.NONE) {
+        const isPhoneEscalated = targetPhoneLevel > this.phoneAlertLevel;
+        const phoneCooldownPassed = phoneTimeSinceLastAlert >= phoneCooldownMs;
+
+        if (isPhoneEscalated || (phoneCooldownPassed && targetPhoneLevel >= this.phoneAlertLevel)) {
+          this.phoneAlertLevel = targetPhoneLevel;
+          this.lastPhoneAlertTimestamp = now;
+          this._firePhoneAlertEffects(targetPhoneLevel);
+        }
+      }
+    } else {
+      // Phone recovery
+      if (this.phoneConditionStartTime !== null) {
+        if (!this.phoneRecoveryChimePlayed && this.soundEnabled && this.phoneAlertLevel >= ALERT_LEVELS.LEVEL_1) {
+          this.soundEngine.playRecoveryChime(this.volume * 0.6);
+          this.phoneRecoveryChimePlayed = true;
+        }
+        this.phoneConditionStartTime = null;
+        this.phoneAlertLevel = ALERT_LEVELS.NONE;
+      }
+    }
+
+    // 3. Recovery Condition: student is back to FOCUSED
     if (engineState === ATTENTION_STATES.FOCUSED || engineState === ATTENTION_STATES.IDLE) {
       if (this.activeCondition !== null) {
         // User just recovered! Play subtle positive chime and reset alerts

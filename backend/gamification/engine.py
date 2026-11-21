@@ -337,6 +337,13 @@ def generate_daily_quests(user_id: Any, date_str: str) -> List[Dict[str, Any]]:
                 'target': 1,
                 'xp_reward': BONUS_QUEST,
             })
+        elif q_type == 'PHONE_FREE_SESSION':
+            quests.append({
+                'code': 'PHONE_FREE_SESSION',
+                'param': None,
+                'target': 1,
+                'xp_reward': BONUS_QUEST,
+            })
 
     return quests
 
@@ -381,6 +388,13 @@ def evaluate_daily_quests(
         1 for s in day_sessions if s.get('calibrated')
     )
 
+    phone_free_session_count = sum(
+        1 for s in day_sessions
+        if s.get('duration_seconds', 0) >= 1200
+        and (s.get('phone_detection_active_seconds') or 0) >= s.get('duration_seconds', 0) * 0.9
+        and (s.get('phone_seconds') or 0) == 0
+    )
+
     for q in quests:
         q_code = q['code']
         target = q['target']
@@ -398,6 +412,8 @@ def evaluate_daily_quests(
             current = min(target, breaks_count)
         elif q_code == 'CALIBRATED_SESSION':
             current = min(target, calibrated_session_count)
+        elif q_code == 'PHONE_FREE_SESSION':
+            current = min(target, phone_free_session_count)
 
         is_completed = current >= target
         evaluated.append({
@@ -651,6 +667,34 @@ def evaluate_badges(
             target_val = 1
             current_val = perfect_days_count
             earned = current_val >= target_val
+
+        elif code == 'PHONE_FREE_FOCUS':
+            target_val = 1
+            matching = [
+                s for s in sessions
+                if s.get('duration_seconds', 0) >= 1500 and (
+                    (s.get('focused_seconds', 0) + s.get('reading_seconds', 0)) / s.get('duration_seconds', 1) * 100 >= 70.0
+                ) and (s.get('phone_detection_active_seconds') or 0) >= s.get('duration_seconds', 0) * 0.9
+                and (s.get('phone_seconds') or 0) == 0
+            ]
+            current_val = len(matching)
+            earned = current_val >= target_val
+            if earned:
+                awarded_session_id = str(matching[0].get('id', ''))
+
+        elif code == 'POCKET_PRO':
+            target_val = 10
+            matching = [
+                s for s in sessions
+                if s.get('duration_seconds', 0) >= 1500 and (
+                    (s.get('focused_seconds', 0) + s.get('reading_seconds', 0)) / s.get('duration_seconds', 1) * 100 >= 70.0
+                ) and (s.get('phone_detection_active_seconds') or 0) >= s.get('duration_seconds', 0) * 0.9
+                and (s.get('phone_seconds') or 0) == 0
+            ]
+            current_val = len(matching)
+            earned = current_val >= target_val
+            if earned and len(matching) >= 10:
+                awarded_session_id = str(matching[9].get('id', ''))
 
         progress = min(1.0, max(0.0, current_val / target_val)) if target_val > 0 else (1.0 if earned else 0.0)
 

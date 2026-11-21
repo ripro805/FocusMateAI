@@ -56,6 +56,7 @@ QUEST_TYPES = [
     'LONG_SESSION',
     'TAKE_A_BREAK',
     'CALIBRATED_SESSION',
+    'PHONE_FREE_SESSION',
 ]
 
 # Complete Badge Catalog (Stable evaluation order; NO late-night badges!)
@@ -234,6 +235,20 @@ BADGE_DEFINITIONS = [
         'hidden': False,
         'name_en': 'Perfect Day',
         'name_bn': 'নিখুঁত দিন',
+    },
+    {
+        'code': 'PHONE_FREE_FOCUS',
+        'tier': 'BRONZE',
+        'hidden': False,
+        'name_en': 'Phone-Free Focus',
+        'name_bn': 'ফোনমুক্ত মনোযোগ',
+    },
+    {
+        'code': 'POCKET_PRO',
+        'tier': 'SILVER',
+        'hidden': False,
+        'name_en': 'Pocket Pro',
+        'name_bn': 'পকেট প্রো',
     },
 ]
 

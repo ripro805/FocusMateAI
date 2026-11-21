@@ -247,3 +247,82 @@ class StudySessionAndSubjectTests(TestCase):
         self.assertEqual(summary_resp.status_code, status.HTTP_200_OK)
         self.assertEqual(summary_resp.data['session_count'], 1)
         self.assertEqual(summary_resp.data['total_minutes'], 2)
+
+    def test_phone_fields_validation(self):
+        # 1. Valid payload with phone fields
+        valid_payload = {
+            'client_id': str(uuid.uuid4()),
+            'started_at': '2026-05-10T10:00:00Z',
+            'ended_at': '2026-05-10T10:30:00Z',
+            'duration_seconds': 1800,
+            'focused_seconds': 1500,
+            'distracted_seconds': 300,
+            'timeline': 'F' * 150 + 'D' * 30,
+            'phone_seconds': 120,
+            'phone_count': 3,
+            'phone_detection_active_seconds': 1750,
+            'phone_frames_checked': 5200,
+            'phone_visible_idle_seconds': 400,
+            'phone_allowed_seconds': 60,
+            'phone_model_version': 'efficientdet-lite0-v1',
+        }
+        res = self.client_a.post('/api/v1/sessions/', valid_payload, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res.data['phone_seconds'], 120)
+        self.assertEqual(res.data['phone_count'], 3)
+
+        # 2. Invalid: phone_seconds > distracted_seconds + 10
+        invalid_phone_sec = dict(
+            valid_payload,
+            client_id=str(uuid.uuid4()),
+            focused_seconds=1500,
+            distracted_seconds=300,
+            phone_seconds=320,
+        )
+        res_inv1 = self.client_a.post('/api/v1/sessions/', invalid_phone_sec, format='json')
+        self.assertEqual(res_inv1.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('phone_seconds', str(res_inv1.data))
+
+        # 3. Invalid: phone_detection_active_seconds > duration_seconds
+        invalid_active = dict(valid_payload, client_id=str(uuid.uuid4()), phone_detection_active_seconds=2000, duration_seconds=1800)
+        res_inv2 = self.client_a.post('/api/v1/sessions/', invalid_active, format='json')
+        self.assertEqual(res_inv2.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('phone_detection_active_seconds', str(res_inv2.data))
+
+        # 4. Invalid: phone_count > 200
+        invalid_count = dict(valid_payload, client_id=str(uuid.uuid4()), phone_count=205)
+        res_inv3 = self.client_a.post('/api/v1/sessions/', invalid_count, format='json')
+        self.assertEqual(res_inv3.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('phone_count', str(res_inv3.data))
+
+    def test_phone_privacy_invariants(self):
+        """
+        Phone detection metrics must NEVER be leaked to shared / public endpoints
+        like circle activity, parent views, or public leaderboards.
+        """
+        now = timezone.now()
+        StudySession.objects.create(
+            client_id=uuid.uuid4(),
+            user=self.user_a,
+            started_at=now - timedelta(minutes=25),
+            ended_at=now,
+            duration_seconds=1500,
+            focused_seconds=1200,
+            distracted_seconds=300,
+            phone_seconds=200,
+            phone_count=4,
+            phone_detection_active_seconds=1500,
+            focus_score=80.0,
+            timeline='F' * 120 + 'D' * 30,
+        )
+
+        forbidden_keys = {'phone_seconds', 'phone_count', 'phone_detection_active_seconds', 'phone_share'}
+
+        # Check circle endpoints if registered
+        for url in ['/api/v1/circles/', '/api/v1/gamification/leaderboard/']:
+            resp = self.client_a.get(url)
+            if resp.status_code == status.HTTP_200_OK:
+                raw_json = resp.content.decode('utf-8')
+                for k in forbidden_keys:
+                    self.assertNotIn(k, raw_json, f"Forbidden phone metric {k} found in {url}!")
+

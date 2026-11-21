@@ -21,6 +21,11 @@ export const ALLOWED_EVENT_TYPES = new Set([
   'break_start',
   'break_end',
   'break_skipped',
+  // Module 9: Phone detection events
+  'phone_start',
+  'phone_end',
+  'phone_allowed_on',
+  'phone_allowed_off',
 ]);
 
 const TIMELINE_MAP = {
@@ -80,6 +85,20 @@ export class SessionRecorder {
 
     // Events list (max 500)
     this.events = [];
+
+    // Module 9: Phone detection tracking
+    this.phoneSeconds = 0;             // total seconds phone was in-use (not allowed)
+    this.phoneCount = 0;               // distinct in-use episodes
+    this.phoneDetectionActiveSeconds = 0; // seconds detector was running
+    this.phoneFramesChecked = 0;       // inference calls made
+    this.phoneVisibleIdleSeconds = 0;  // seconds phone was idle/visible (not in-use)
+    this.phoneAllowedSeconds = 0;      // seconds phone was in allowed mode
+    this.phoneModelVersion = null;     // set once on first successful inference
+
+    // Phone episode tracking (for counting distinct episodes)
+    this._phoneEpisodeActive = false;
+    this._phoneEpisodeStartTime = null;
+    this._pendingPhoneEpisodes = []; // {startMs, endMs} for < 3s merge logic
   }
 
   /**
@@ -97,8 +116,9 @@ export class SessionRecorder {
    * @param {number} now - timestamp in milliseconds
    * @param {string} currentState - 'focused' | 'reading' | 'distracted' | 'drowsy' | 'away'
    * @param {object} metrics - optional live metrics { perclos, ear, mar, ... }
+   * @param {object} [phone] - phone detection state { state, allowed, isDetectorActive, modelVersion }
    */
-  tick(now = Date.now(), currentState = 'focused', metrics = null) {
+  tick(now = Date.now(), currentState = 'focused', metrics = null, phone = null) {
     if (!this.isRecording || !this.startTime) return;
 
     if (!this.lastTickTime) {
@@ -139,6 +159,34 @@ export class SessionRecorder {
       // Keep sample count bounded
       if (this.perclosSamples.length > 3600) {
         this.perclosSamples.shift();
+      }
+    }
+
+    // Phone tracking
+    if (phone && phone.isDetectorActive) {
+      this.phoneDetectionActiveSeconds += deltaSeconds;
+      this.phoneFramesChecked = (this.phoneFramesChecked || 0) + (phone.framesCheckedDelta || 1);
+      if (phone.modelVersion && !this.phoneModelVersion) {
+        this.phoneModelVersion = phone.modelVersion;
+      }
+
+      if (phone.allowed) {
+        this.phoneAllowedSeconds += deltaSeconds;
+      } else if (phone.state === 'in_use') {
+        this.phoneSeconds += deltaSeconds;
+        if (!this._phoneEpisodeActive) {
+          this._phoneEpisodeActive = true;
+          this.phoneCount += 1;
+          this.recordEvent('phone_start', { confidence: phone.confidence || 0.8 }, now);
+        }
+      } else {
+        if (this._phoneEpisodeActive) {
+          this._phoneEpisodeActive = false;
+          this.recordEvent('phone_end', null, now);
+        }
+        if (phone.state === 'visible_idle') {
+          this.phoneVisibleIdleSeconds += deltaSeconds;
+        }
       }
     }
 
@@ -291,6 +339,13 @@ export class SessionRecorder {
       alertsLevel3: this.alertsLevel3,
       timeline: this.timeline,
       events: [...this.events],
+      phone_seconds: this.phoneDetectionActiveSeconds > 0 ? Math.round(this.phoneSeconds) : null,
+      phone_count: this.phoneDetectionActiveSeconds > 0 ? this.phoneCount : null,
+      phone_detection_active_seconds: this.phoneDetectionActiveSeconds > 0 ? Math.round(this.phoneDetectionActiveSeconds) : null,
+      phone_frames_checked: this.phoneDetectionActiveSeconds > 0 ? this.phoneFramesChecked : null,
+      phone_visible_idle_seconds: this.phoneDetectionActiveSeconds > 0 ? Math.round(this.phoneVisibleIdleSeconds) : null,
+      phone_allowed_seconds: this.phoneDetectionActiveSeconds > 0 ? Math.round(this.phoneAllowedSeconds) : null,
+      phone_model_version: this.phoneDetectionActiveSeconds > 0 ? this.phoneModelVersion : null,
     };
   }
 
@@ -317,6 +372,13 @@ export class SessionRecorder {
       timeline: this.timeline,
       currentBucket: { ...this.currentBucket },
       events: [...this.events],
+      phoneSeconds: this.phoneSeconds,
+      phoneCount: this.phoneCount,
+      phoneDetectionActiveSeconds: this.phoneDetectionActiveSeconds,
+      phoneFramesChecked: this.phoneFramesChecked,
+      phoneVisibleIdleSeconds: this.phoneVisibleIdleSeconds,
+      phoneAllowedSeconds: this.phoneAllowedSeconds,
+      phoneModelVersion: this.phoneModelVersion,
     };
   }
 
@@ -343,5 +405,12 @@ export class SessionRecorder {
     this.timeline = data.timeline ?? '';
     this.currentBucket = data.currentBucket ? { ...data.currentBucket } : this.currentBucket;
     this.events = Array.isArray(data.events) ? [...data.events] : [];
+    this.phoneSeconds = data.phoneSeconds ?? 0;
+    this.phoneCount = data.phoneCount ?? 0;
+    this.phoneDetectionActiveSeconds = data.phoneDetectionActiveSeconds ?? 0;
+    this.phoneFramesChecked = data.phoneFramesChecked ?? 0;
+    this.phoneVisibleIdleSeconds = data.phoneVisibleIdleSeconds ?? 0;
+    this.phoneAllowedSeconds = data.phoneAllowedSeconds ?? 0;
+    this.phoneModelVersion = data.phoneModelVersion ?? null;
   }
 }

@@ -15,6 +15,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SENSITIVITY_PRESETS } from '../lib/sensitivity';
+import { PhoneSettingsPanel } from './phone/PhoneSettingsPanel';
 
 export function SettingsPanel({
   isOpen,
@@ -24,6 +25,8 @@ export function SettingsPanel({
   onResetDefaults,
   onOpenCalibration,
   onOpenDebug,
+  onTogglePhone,
+  onShowFramingGuide,
 }) {
   if (!isOpen) return null;
 
@@ -288,7 +291,19 @@ export function SettingsPanel({
               </div>
             </div>
 
-            {/* 6. Language Selection */}
+            {/* 6. Phone Detection (Module 9) */}
+            <PhoneSettingsPanel
+              enabled={Boolean(settings.phoneDetectionEnabled)}
+              onToggle={(val) => (onTogglePhone ? onTogglePhone(val) : onUpdateSetting('phoneDetectionEnabled', val))}
+              sensitivity={settings.phoneSensitivity || 'medium'}
+              onSensitivityChange={(s) => onUpdateSetting('phoneSensitivity', s)}
+              alertsEnabled={settings.phoneAlertsEnabled !== false}
+              onAlertsToggle={(a) => onUpdateSetting('phoneAlertsEnabled', a)}
+              onShowFramingGuide={onShowFramingGuide}
+              lang={settings.language || 'bn'}
+            />
+
+            {/* 7. Language Selection */}
             <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900/60 border border-slate-700">
               <span className="text-xs font-mono font-semibold text-slate-300 uppercase">
                 Language (ভাষা)

@@ -300,3 +300,27 @@ class GamificationServiceAndParityTests(TestCase):
         self.assertEqual(res.status_code, status.HTTP_200_OK)
         # Must not receive other user's stats
         self.assertNotEqual(res.data['total_xp'], 5000)
+
+    def test_phone_free_quests_and_badges(self):
+        # Session eligible for PHONE_FREE_SESSION quest and PHONE_FREE_FOCUS badge:
+        # duration >= 25m (1500s), phone_detection_active >= 1200s, phone_seconds == 0
+        now = datetime.now(ZoneInfo('Asia/Dhaka'))
+        StudySession.objects.create(
+            client_id='77777777-7777-7777-7777-777777777777',
+            user=self.client.handler._force_user if hasattr(self.client.handler, '_force_user') else User.objects.first(),
+            started_at=now - timedelta(minutes=30),
+            ended_at=now,
+            duration_seconds=1800,
+            focused_seconds=1600,
+            distracted_seconds=200,
+            phone_seconds=0,
+            phone_count=0,
+            phone_detection_active_seconds=1800,
+            focus_score=90.0,
+            timeline='F' * 180,
+        )
+
+        all_sessions = list(StudySession.objects.filter(user=User.objects.first()).values())
+        badges = evaluate_badges(all_sessions, [], None, {'current_streak': 0}, 0, 0, ZoneInfo('Asia/Dhaka'))
+        unlocked = [b['code'] for b in badges if b['earned']]
+        self.assertIn('PHONE_FREE_FOCUS', unlocked)

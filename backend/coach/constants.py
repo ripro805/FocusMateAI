@@ -10,7 +10,7 @@ logger = logging.getLogger('focusmate.coach')
 
 # Versioning
 PROMPT_VERSION = "v1.0"
-CURRENT_CONSENT_VERSION = 1
+CURRENT_CONSENT_VERSION = 2
 
 # Quotas per day by plan
 DEFAULT_COACH_QUOTAS = {
@@ -64,6 +64,8 @@ WEEKLY_CONTEXT_ALLOWLIST = {
     'streak_length',
     'session_count',
     'language',
+    'phone_share_of_distraction_percent',
+    'phone_free_session_rate_percent',
 }
 
 DEBRIEF_CONTEXT_ALLOWLIST = {
@@ -113,6 +115,8 @@ ALLOWLIST_FIELD_LABELS = {
     'streak_length': {'bn': 'বর্তমান স্ট্রিকের দৈর্ঘ্য', 'en': 'Current streak days'},
     'session_count': {'bn': 'মোট সেশনের সংখ্যা', 'en': 'Total session count'},
     'language': {'bn': 'পছন্দের ভাষা (বাংলা/ইংরেজি)', 'en': 'Preferred language'},
+    'phone_share_of_distraction_percent': {'bn': 'ফোনের কারণে বিঘ্ন ঘটার হার (শতাংশ)', 'en': 'Phone share of distraction (%)'},
+    'phone_free_session_rate_percent': {'bn': 'ফোনমুক্ত সেশনের হার (শতাংশ)', 'en': 'Phone-free session rate (%)'},
 }
 
 NEVER_SENT_LABELS = {

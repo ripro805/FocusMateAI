@@ -148,6 +148,8 @@ def build_weekly_context(analytics_overview, daily_series, hourly_series, subjec
         'streak_length': streak_len,
         'session_count': session_count,
         'language': lang,
+        'phone_share_of_distraction_percent': int(round(float(analytics_overview.get('phone_share_of_distraction_percent') or 0.0) / 5.0) * 5),
+        'phone_free_session_rate_percent': int(round(float(analytics_overview.get('phone_free_session_rate_percent') or 0.0) / 10.0) * 10),
     }
 
     # Strict recursive allow-list verification

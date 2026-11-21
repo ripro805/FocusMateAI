@@ -21,6 +21,11 @@ EVENT_TYPE_CHOICES = [
     ('break_start', 'Break Started'),
     ('break_end', 'Break Ended'),
     ('break_skipped', 'Break Skipped'),
+    # Module 9 Phone Detection event types
+    ('phone_start', 'Phone In Use Started'),
+    ('phone_end', 'Phone In Use Ended'),
+    ('phone_allowed_on', 'Phone Allowed Mode Activated'),
+    ('phone_allowed_off', 'Phone Allowed Mode Deactivated'),
 ]
 
 SENSITIVITY_CHOICES = [
@@ -122,6 +127,15 @@ class StudySession(models.Model):
     planned_seconds = models.PositiveIntegerField(null=True, blank=True, help_text="Planned duration (300 to 10800 seconds)")
     ended_early = models.BooleanField(default=False, help_text="Whether block ended prematurely")
     breaks_taken = models.PositiveSmallIntegerField(default=0, help_text="Breaks taken in this run prior to block")
+
+    # Module 9 Phone Detection fields (all nullable - old clients still work)
+    phone_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds phone was detected in use')
+    phone_count = models.PositiveIntegerField(null=True, blank=True, help_text='Number of phone in-use episodes')
+    phone_detection_active_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total active time phone detector was running')
+    phone_frames_checked = models.PositiveIntegerField(null=True, blank=True, help_text='Number of frames evaluated by phone detector')
+    phone_visible_idle_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds phone was seen lying idle on desk')
+    phone_allowed_seconds = models.PositiveIntegerField(null=True, blank=True, help_text='Total seconds phone was marked as allowed')
+    phone_model_version = models.CharField(max_length=24, null=True, blank=True, help_text='Detector model version used')
 
     # Rolling 10-second bucket timeline: 'F'=focused, 'R'=reading, 'D'=distracted, 'Z'=drowsy, 'A'=away
     timeline = models.TextField(blank=True, default='')

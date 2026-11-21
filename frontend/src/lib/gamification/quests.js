@@ -226,6 +226,13 @@ export function generateDailyQuests(userId, dateStr) {
         target: 1,
         xp_reward: BONUS_QUEST,
       });
+    } else if (qType === 'PHONE_FREE_SESSION') {
+      quests.push({
+        code: 'PHONE_FREE_SESSION',
+        param: null,
+        target: 1,
+        xp_reward: BONUS_QUEST,
+      });
     }
   }
 
@@ -260,6 +267,13 @@ export function evaluateDailyQuests(quests, daySessions = [], dayEvents = []) {
 
   const calibratedCount = daySessions.filter((s) => s.calibrated).length;
 
+  const phoneFreeSessionCount = daySessions.filter(
+    (s) =>
+      (s.duration_seconds || 0) >= 1200 &&
+      (s.phone_detection_active_seconds || 0) >= (s.duration_seconds || 0) * 0.9 &&
+      (s.phone_seconds || 0) === 0
+  ).length;
+
   return quests.map((q) => {
     let current = 0;
     const target = q.target;
@@ -270,6 +284,7 @@ export function evaluateDailyQuests(quests, daySessions = [], dayEvents = []) {
     else if (q.code === 'LONG_SESSION') current = Math.min(target, longSessionCount);
     else if (q.code === 'TAKE_A_BREAK') current = Math.min(target, breaksCount);
     else if (q.code === 'CALIBRATED_SESSION') current = Math.min(target, calibratedCount);
+    else if (q.code === 'PHONE_FREE_SESSION') current = Math.min(target, phoneFreeSessionCount);
 
     return {
       ...q,
