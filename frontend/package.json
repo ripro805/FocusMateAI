@@ -13,7 +13,7 @@
     "fetch-models": "node scripts/fetch-models.mjs"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "^0.10.14",
+    "@mediapipe/tasks-vision": "^1.2.3",
     "framer-motion": "^11.11.17",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
