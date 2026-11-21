@@ -14,6 +14,11 @@ class AppConfigSerializer(serializers.ModelSerializer):
             'social_enabled',
             'signup_enabled',
             'min_app_version',
+            'payments_enabled',
+            'premium_enabled',
+            'trial_days',
+            'referral_reward_days',
+            'paywall_upsell_cooldown_days',
             'announcement',
             'updated_at',
         ]

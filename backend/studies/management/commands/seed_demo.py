@@ -21,6 +21,7 @@ from django.contrib.auth import get_user_model
 from studies.models import Subject, StudySession, SessionEvent
 from gamification.models import XPLedger, UserBadge, GamificationStats
 from gamification.services import GamificationService
+from billing.models import Plan, EntitlementGrant
 
 User = get_user_model()
 
@@ -82,6 +83,50 @@ class Command(BaseCommand):
         }
         user.calibration.version = 1
         user.calibration.save()
+
+        # Seed Module 11 default study pass plans
+        Plan.objects.get_or_create(
+            code='monthly_pass',
+            defaults={
+                'name_bn': 'মাসিক স্টাডি পাস',
+                'name_en': 'Monthly Study Pass',
+                'description_bn': '৩০ দিনের জন্য আনলিমিটেড অ্যানালিটিক্স ও এআই কোচ',
+                'description_en': '30-day unlimited study analytics & AI study debriefs',
+                'period_days': 30,
+                'price_minor': 29900,
+                'currency': 'BDT',
+                'active': True,
+                'sort_order': 1,
+            }
+        )
+        Plan.objects.get_or_create(
+            code='quarterly_pass',
+            defaults={
+                'name_bn': 'ত্রৈমাসিক স্টাডি পাস',
+                'name_en': 'Quarterly Study Pass',
+                'description_bn': '৯০ দিনের জন্য ফুল অ্যাক্সেস ও বিশেষ থিম',
+                'description_en': '90-day full access with cosmetic study themes',
+                'period_days': 90,
+                'price_minor': 79900,
+                'currency': 'BDT',
+                'active': True,
+                'sort_order': 2,
+            }
+        )
+        Plan.objects.get_or_create(
+            code='annual_pass',
+            defaults={
+                'name_bn': 'বার্ষিক স্টাডি পাস',
+                'name_en': 'Annual Study Pass',
+                'description_bn': '৩৬৫ দিনের জন্য সর্বোচ্চ সঞ্চয় ও সকল প্রিমিয়াম ফিচার',
+                'description_en': '365-day best value study pass with all premium tools',
+                'period_days': 365,
+                'price_minor': 249900,
+                'currency': 'BDT',
+                'active': True,
+                'sort_order': 3,
+            }
+        )
 
         self.stdout.write(self.style.SUCCESS(f"User {demo_email} profile prepared."))
 

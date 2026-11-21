@@ -36,9 +36,11 @@ describe('Analytics Library Unit Tests', () => {
   });
 
   it('computes calendar heatmap levels 0..4 based on user quantiles', () => {
+    const sessionTime = new Date();
+    sessionTime.setHours(12, 0, 0, 0);
     const sessions = [
       {
-        started_at: new Date().toISOString(),
+        started_at: sessionTime.toISOString(),
         duration_seconds: 3600,
         timeline: 'F'.repeat(360),
       },

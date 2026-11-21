@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'analytics',
     'gamification',
     'coach',
+    'billing',
 ]
 
 MIDDLEWARE = [
@@ -157,3 +158,35 @@ AUTH_COOKIE_PATH = '/api/v1/auth/'
 
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'FocusMate AI <noreply@focusmate.ai>')
 FRONTEND_URL = os.getenv('FRONTEND_URL', 'http://localhost:5173')
+
+# Module 11: Billing & Payment Configuration
+BILLING_ENABLED_PROVIDERS = [p.strip() for p in os.getenv('BILLING_ENABLED_PROVIDERS', 'mock').split(',') if p.strip()]
+ALLOW_MOCK_PAYMENTS_STAGING = os.getenv('ALLOW_MOCK_PAYMENTS_STAGING', '0') == '1'
+BILLING_DEFAULT_TRIAL_DAYS = int(os.getenv('BILLING_DEFAULT_TRIAL_DAYS', '14'))
+BILLING_REFERRAL_REWARD_DAYS = int(os.getenv('BILLING_REFERRAL_REWARD_DAYS', '7'))
+BILLING_UPSELL_COOLDOWN_DAYS = int(os.getenv('BILLING_UPSELL_COOLDOWN_DAYS', '7'))
+BILLING_GRACE_PERIOD_DAYS = int(os.getenv('BILLING_GRACE_PERIOD_DAYS', '3'))
+
+# Provider Credentials
+SSLCOMMERZ_STORE_ID = os.getenv('SSLCOMMERZ_STORE_ID', '')
+SSLCOMMERZ_STORE_PASSWD = os.getenv('SSLCOMMERZ_STORE_PASSWD', '')
+SSLCOMMERZ_IS_SANDBOX = os.getenv('SSLCOMMERZ_IS_SANDBOX', 'true').lower() == 'true'
+
+BKASH_APP_KEY = os.getenv('BKASH_APP_KEY', '')
+BKASH_APP_SECRET = os.getenv('BKASH_APP_SECRET', '')
+BKASH_USERNAME = os.getenv('BKASH_USERNAME', '')
+BKASH_PASSWORD = os.getenv('BKASH_PASSWORD', '')
+BKASH_IS_SANDBOX = os.getenv('BKASH_IS_SANDBOX', 'true').lower() == 'true'
+
+STRIPE_PUBLISHABLE_KEY = os.getenv('STRIPE_PUBLISHABLE_KEY', '')
+STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY', '')
+STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', '')
+
+# Seller info snapshot placeholders for receipts
+BILLING_SELLER_INFO = {
+    'company_name': '[PLACEHOLDER: FocusMate Technologies Ltd.]',
+    'address': '[PLACEHOLDER: Level 4, Kawran Bazar, Dhaka 1215, Bangladesh]',
+    'bin_vat_number': '[PLACEHOLDER: 000000000-0000]',
+    'support_email': 'support@focusmate.ai',
+    'contact_phone': '[PLACEHOLDER: +8801700000000]',
+}

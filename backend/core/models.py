@@ -16,6 +16,11 @@ class AppConfig(models.Model):
     social_enabled = models.BooleanField(default=True)
     signup_enabled = models.BooleanField(default=True)
     min_app_version = models.CharField(max_length=20, default='1.0.0')
+    payments_enabled = models.BooleanField(default=True)
+    premium_enabled = models.BooleanField(default=True)
+    trial_days = models.PositiveIntegerField(default=14)
+    referral_reward_days = models.PositiveIntegerField(default=7)
+    paywall_upsell_cooldown_days = models.PositiveIntegerField(default=7)
     announcement = models.JSONField(
         default=dict,
         blank=True,

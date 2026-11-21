@@ -77,11 +77,30 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-charts': ['recharts'],
-          'vendor-motion': ['framer-motion'],
-          'vendor-mediapipe': ['@mediapipe/tasks-vision'],
+        manualChunks(id) {
+          if (
+            id.includes('node_modules/react/') ||
+            id.includes('node_modules/react-dom/') ||
+            id.includes('node_modules/react-router/') ||
+            id.includes('node_modules/react-router-dom/')
+          ) {
+            return 'vendor-react';
+          }
+          if (id.includes('node_modules/recharts/')) {
+            return 'vendor-charts';
+          }
+          if (id.includes('node_modules/framer-motion/')) {
+            return 'vendor-motion';
+          }
+          if (id.includes('node_modules/@mediapipe/tasks-vision/')) {
+            return 'vendor-mediapipe';
+          }
+          if (id.includes('src/i18n/locales/')) {
+            return 'i18n-locales';
+          }
+          if (id.includes('src/lib/gamification/') || id.includes('src/components/gamification/')) {
+            return 'gamification';
+          }
         },
       },
     },

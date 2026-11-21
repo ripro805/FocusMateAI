@@ -144,6 +144,17 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
               <button
                 onClick={() => {
                   setIsOpen(false);
+                  window.location.href = '/app/billing';
+                }}
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+              >
+                <span>💳</span>
+                <span>বিলিং ও স্টাডি পাস (Billing & Passes)</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setIsOpen(false);
                   onOpenHistory();
                 }}
                 className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"

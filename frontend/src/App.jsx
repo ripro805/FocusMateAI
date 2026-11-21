@@ -68,10 +68,10 @@ const LabPhonePage = import.meta.env.DEV ? lazy(() => import('./pages/LabPhonePa
 
 // Page Components
 import LivePage from './pages/LivePage';
-import LandingPage from './pages/LandingPage';
 import EmailVerificationBanner from './components/EmailVerificationBanner';
 
 // Lazy Loaded Pages
+const LandingPage = lazy(() => import('./pages/LandingPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const SessionDetailPage = lazy(() => import('./pages/SessionDetailPage'));
 const WeeklyReportPage = lazy(() => import('./pages/WeeklyReportPage'));
@@ -85,6 +85,16 @@ const SafetyPage = lazy(() => import('./pages/legal/SafetyPage'));
 const AboutPage = lazy(() => import('./pages/legal/AboutPage'));
 const ContactPage = lazy(() => import('./pages/legal/ContactPage'));
 const OpenSourceCreditsPage = lazy(() => import('./pages/legal/OpenSourceCreditsPage'));
+const RefundPolicyPage = lazy(() => import('./pages/legal/RefundPolicyPage'));
+const PricingTermsPage = lazy(() => import('./pages/legal/PricingTermsPage'));
+
+// Module 11 Billing & Payment Pages
+const PricingPage = lazy(() => import('./pages/PricingPage'));
+const UpgradePage = lazy(() => import('./pages/UpgradePage'));
+const BillingPage = lazy(() => import('./pages/BillingPage'));
+const BillingReturnPage = lazy(() => import('./pages/BillingReturnPage'));
+const ReceiptDetailPage = lazy(() => import('./pages/ReceiptDetailPage'));
+const MockGatewayPage = import.meta.env.DEV ? lazy(() => import('./pages/MockGatewayPage').then((m) => ({ default: m.MockGatewayPage }))) : null;
 
 // Auth Lifecycle Pages
 const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage'));
@@ -947,7 +957,14 @@ function AppContent() {
       {/* Page Routing */}
       <Routes>
         {/* Public Landing & Marketing */}
-        <Route path="/" element={<LandingPage />} />
+        <Route
+          path="/"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <LandingPage />
+            </Suspense>
+          }
+        />
 
         {/* Public Legal & Transparency Pages */}
         <Route
@@ -995,6 +1012,30 @@ function AppContent() {
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <OpenSourceCreditsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/pricing"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <PricingPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/refund-policy"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <RefundPolicyPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/pricing-terms"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <PricingTermsPage />
             </Suspense>
           }
         />
@@ -1138,6 +1179,50 @@ function AppContent() {
             </Suspense>
           }
         />
+
+        {/* Module 11 Billing & Payment Routes */}
+        <Route
+          path="/app/upgrade"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <UpgradePage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/app/billing"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <BillingPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/app/billing/return"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <BillingReturnPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/app/billing/receipts/:id"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <ReceiptDetailPage />
+            </Suspense>
+          }
+        />
+        {MockGatewayPage && (
+          <Route
+            path="/mock-gateway"
+            element={
+              <Suspense fallback={<PageLoadingFallback />}>
+                <MockGatewayPage />
+              </Suspense>
+            }
+          />
+        )}
 
         {/* Legacy redirects */}
         <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
