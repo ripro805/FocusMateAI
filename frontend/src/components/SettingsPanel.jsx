@@ -17,6 +17,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { SENSITIVITY_PRESETS } from '../lib/sensitivity';
 import { PhoneSettingsPanel } from './phone/PhoneSettingsPanel';
 import { ExtensionConnectCard } from './extension/ExtensionConnectCard';
+import ThemeSelector from './themes/ThemeSelector';
 
 export function SettingsPanel({
   isOpen,
@@ -331,6 +332,9 @@ export function SettingsPanel({
                 </button>
               </div>
             </div>
+
+            {/* Module 16 Theme & Appearance */}
+            <ThemeSelector />
           </div>
 
           {/* Bottom Action Buttons */}

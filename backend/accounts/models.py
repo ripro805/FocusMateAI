@@ -36,6 +36,8 @@ ALLOWED_SETTINGS_KEYS = {
     'taskReminderHoursBefore',
     # Module 14 Calendar auto-sync preference
     'calendarAutoSync',
+    # Module 16 Custom Theme preference
+    'theme',
 }
 
 

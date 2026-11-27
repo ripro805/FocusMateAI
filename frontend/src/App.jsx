@@ -66,6 +66,9 @@ import { useT } from './i18n/I18nContext';
 import { AmbientAudioProvider, useAmbientAudio } from './context/AmbientAudioContext';
 import AmbientSoundsPanel from './components/audio/AmbientSoundsPanel';
 
+// Module 16 Advanced Custom Themes
+import { ThemeProvider } from './context/ThemeContext';
+
 // Module 9 On-Device Phone Detection
 import { usePhoneDetection } from './hooks/usePhoneDetection';
 import { PhoneConsentDialog } from './components/phone/PhoneConsentDialog';
@@ -1452,9 +1455,11 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AmbientAudioProvider>
-        <AppContent />
-      </AmbientAudioProvider>
+      <ThemeProvider>
+        <AmbientAudioProvider>
+          <AppContent />
+        </AmbientAudioProvider>
+      </ThemeProvider>
     </BrowserRouter>
   );
 }
