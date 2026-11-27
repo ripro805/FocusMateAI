@@ -7,8 +7,17 @@
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 let currentAccessToken = null;
+let currentActiveProfileId = null;
 let refreshPromise = null;
 const authListeners = new Set();
+
+export function setActiveProfileHeaderId(profileId) {
+  currentActiveProfileId = profileId || null;
+}
+
+export function getActiveProfileHeaderId() {
+  return currentActiveProfileId;
+}
 
 /**
  * Custom API Error class with structured error info.
@@ -145,6 +154,9 @@ export async function apiFetch(endpoint, options = {}) {
   }
 
   // Always include credentials for cookies (cross-origin / same-origin)
+  if (currentActiveProfileId && !headers.has('X-FocusMate-Profile-Id')) {
+    headers.set('X-FocusMate-Profile-Id', currentActiveProfileId);
+  }
   fetchOptions.credentials = 'include';
   fetchOptions.headers = headers;
 

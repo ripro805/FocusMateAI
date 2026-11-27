@@ -105,6 +105,13 @@ class StudyTask(models.Model):
         on_delete=models.CASCADE,
         related_name='tasks'
     )
+    student_profile = models.ForeignKey(
+        'accounts.StudentProfile',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='tasks'
+    )
     subject = models.ForeignKey(
         Subject,
         on_delete=models.SET_NULL,
@@ -205,6 +212,13 @@ class StudySession(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
+        related_name='sessions'
+    )
+    student_profile = models.ForeignKey(
+        'accounts.StudentProfile',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name='sessions'
     )
     subject = models.ForeignKey(

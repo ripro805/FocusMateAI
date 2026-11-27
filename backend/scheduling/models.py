@@ -121,6 +121,13 @@ class ScheduledBlock(models.Model):
         on_delete=models.CASCADE,
         related_name='scheduled_blocks'
     )
+    student_profile = models.ForeignKey(
+        'accounts.StudentProfile',
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name='scheduled_blocks'
+    )
     task = models.ForeignKey(
         StudyTask,
         on_delete=models.SET_NULL,

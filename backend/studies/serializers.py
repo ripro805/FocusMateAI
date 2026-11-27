@@ -512,6 +512,12 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
             return existing
 
         self.is_duplicate = False
+        from accounts.profile_context import resolve_active_student_profile
+        request = self.context.get('request')
+        if request:
+            active_sp = resolve_active_student_profile(request)
+            if active_sp:
+                validated_data['student_profile'] = active_sp
         session = StudySession.objects.create(**validated_data)
 
         if session.task:

@@ -101,6 +101,9 @@ export default defineConfig({
           if (id.includes('src/lib/gamification/') || id.includes('src/components/gamification/')) {
             return 'gamification';
           }
+          if (id.includes('src/lib/audio/') || id.includes('src/components/audio/')) {
+            return 'audio-engine';
+          }
         },
       },
     },

@@ -18,6 +18,12 @@ from .views import (
     ExportDataView,
     DeleteAccountView,
 )
+from .profile_views import (
+    StudentProfileListCreateView,
+    StudentProfileDetailView,
+    StudentProfileActivateView,
+    StudentProfileSummaryView,
+)
 
 urlpatterns = [
     # Auth endpoints
@@ -40,4 +46,10 @@ urlpatterns = [
     path('me/change-password/', ChangePasswordView.as_view(), name='me-change-password'),
     path('me/export/', ExportDataView.as_view(), name='me-export-data'),
     path('me/delete/', DeleteAccountView.as_view(), name='me-delete-account'),
+
+    # Module 17 Multi-Profile Support
+    path('profiles/', StudentProfileListCreateView.as_view(), name='student-profile-list-create'),
+    path('profiles/<uuid:profile_id>/', StudentProfileDetailView.as_view(), name='student-profile-detail'),
+    path('profiles/<uuid:profile_id>/activate/', StudentProfileActivateView.as_view(), name='student-profile-activate'),
+    path('profiles/<uuid:profile_id>/summary/', StudentProfileSummaryView.as_view(), name='student-profile-summary'),
 ]

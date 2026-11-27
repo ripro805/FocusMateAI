@@ -86,7 +86,12 @@ class ScheduledBlockSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
-        validated_data['user'] = self.context['request'].user
+        from accounts.profile_context import resolve_active_student_profile
+        request = self.context['request']
+        validated_data['user'] = request.user
+        active_sp = resolve_active_student_profile(request)
+        if active_sp:
+            validated_data['student_profile'] = active_sp
         if not validated_data.get('source'):
             validated_data['source'] = 'manual'
         return super().create(validated_data)

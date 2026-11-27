@@ -20,7 +20,10 @@ class ScheduledBlockListCreateView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
+        from accounts.profile_context import resolve_active_student_profile, scope_queryset_to_profile
+        active_sp = resolve_active_student_profile(request)
         qs = ScheduledBlock.objects.filter(user=request.user).select_related('subject', 'task')
+        qs = scope_queryset_to_profile(qs, active_sp)
         start_from = request.query_params.get('from')
         end_to = request.query_params.get('to')
         if start_from:

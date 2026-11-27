@@ -69,6 +69,10 @@ import AmbientSoundsPanel from './components/audio/AmbientSoundsPanel';
 // Module 16 Advanced Custom Themes
 import { ThemeProvider } from './context/ThemeContext';
 
+// Module 17 Multi-Profile Support
+import { ProfileProvider, useStudentProfiles } from './context/ProfileContext';
+import ProfileSwitcher from './components/profiles/ProfileSwitcher';
+
 // Module 9 On-Device Phone Detection
 import { usePhoneDetection } from './hooks/usePhoneDetection';
 import { PhoneConsentDialog } from './components/phone/PhoneConsentDialog';
@@ -149,6 +153,7 @@ function AppContent() {
 
   const isAppRoute = location.pathname.startsWith('/app') || location.pathname.startsWith('/org');
   const ambientAudio = useAmbientAudio();
+  const { profileEpoch } = useStudentProfiles();
 
   // Local Settings & State
   const [settings, setSettings] = useState(() => loadSettings());
@@ -970,6 +975,8 @@ function AppContent() {
 
                 <XPBar stats={gamification.stats} showStreak={settings.showStreakOnHeader !== false} />
 
+                <ProfileSwitcher />
+
                 <SyncBadge
                   onOpenAuth={() => {
                     setAuthMode('login');
@@ -1022,7 +1029,7 @@ function AppContent() {
       )}
 
       {/* Page Routing */}
-      <Routes>
+      <Routes key={profileEpoch}>
         {/* Public Landing & Marketing */}
         <Route
           path="/"
@@ -1455,11 +1462,13 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
-      <ThemeProvider>
-        <AmbientAudioProvider>
-          <AppContent />
-        </AmbientAudioProvider>
-      </ThemeProvider>
+      <ProfileProvider>
+        <ThemeProvider>
+          <AmbientAudioProvider>
+            <AppContent />
+          </AmbientAudioProvider>
+        </ThemeProvider>
+      </ProfileProvider>
     </BrowserRouter>
   );
 }

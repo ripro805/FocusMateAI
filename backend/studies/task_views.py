@@ -14,11 +14,13 @@ from .task_serializers import (
 )
 
 
-def compute_task_dashboard_stats(user):
+def compute_task_dashboard_stats(user, active_sp=None):
     """
-    Computes dashboard counters and completion statistics for a user's tasks.
+    Computes dashboard counters and completion statistics for a user's tasks (scoped by active profile).
     """
-    all_tasks = list(StudyTask.objects.filter(user=user))
+    from accounts.profile_context import scope_queryset_to_profile
+    qs = scope_queryset_to_profile(StudyTask.objects.filter(user=user), active_sp)
+    all_tasks = list(qs)
     now = timezone.now()
     today = timezone.localdate()
 
@@ -63,9 +65,12 @@ class StudyTaskListCreateView(views.APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
+        from accounts.profile_context import resolve_active_student_profile, scope_queryset_to_profile
+        active_sp = resolve_active_student_profile(request)
         qs = StudyTask.objects.filter(user=request.user).select_related('subject').prefetch_related(
             'subtasks', 'checklist_items', 'sessions'
         )
+        qs = scope_queryset_to_profile(qs, active_sp)
 
         # Filters
         subject_id = request.query_params.get('subject')
@@ -131,7 +136,7 @@ class StudyTaskListCreateView(views.APIView):
             qs = qs.order_by('-created_at')
 
         serializer = StudyTaskSerializer(qs, many=True, context={'request': request})
-        stats = compute_task_dashboard_stats(request.user)
+        stats = compute_task_dashboard_stats(request.user, active_sp=active_sp)
         return Response({
             'tasks': serializer.data,
             'stats': stats,

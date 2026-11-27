@@ -140,8 +140,11 @@ class StudySessionListCreateView(generics.ListCreateAPIView):
         )
 
     def get_queryset(self):
+        from accounts.profile_context import resolve_active_student_profile, scope_queryset_to_profile
         user = self.request.user
         queryset = StudySession.objects.filter(user=user).select_related('subject')
+        active_sp = resolve_active_student_profile(self.request)
+        queryset = scope_queryset_to_profile(queryset, active_sp)
 
         # Filter by subject ID
         subject_id = self.request.query_params.get('subject')

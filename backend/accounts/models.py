@@ -163,6 +163,13 @@ class Profile(models.Model):
         blank=True,
         validators=[validate_settings_json]
     )
+    active_student_profile = models.ForeignKey(
+        'StudentProfile',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='active_for_accounts'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
@@ -172,6 +179,39 @@ class Profile(models.Model):
 
     def __str__(self):
         return f"Profile for {self.user.email} ({self.display_name or 'No Name'})"
+
+
+class StudentProfile(models.Model):
+    """
+    Module 17: Independent student profile under an authorized account (student or parent).
+    Isolates study sessions, tasks, schedules, streaks, achievements, and preferences.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='student_profiles'
+    )
+    display_name = models.CharField(max_length=100)
+    avatar = models.CharField(max_length=32, default='🎓')
+    is_default = models.BooleanField(default=False)
+    daily_goal_minutes = models.PositiveIntegerField(default=120)
+    timezone = models.CharField(max_length=50, default='Asia/Dhaka')
+    language = models.CharField(max_length=10, choices=Profile.LANGUAGE_CHOICES, default='bn')
+    settings = models.JSONField(
+        default=dict,
+        blank=True,
+        validators=[validate_settings_json]
+    )
+    parent_can_view = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-is_default', 'created_at']
+
+    def __str__(self):
+        return f"{self.display_name} ({self.owner.email})"
 
 
 class CalibrationProfile(models.Model):
