@@ -69,6 +69,22 @@ FocusMate AI is a production-ready, real-time attention, drowsiness, and fatigue
    - **Attention Engine Integration:** Correlates background web tab activity with camera gaze state to detect hidden off-task distractions.
    - **Web Analytics & Parity:** Server `/api/v1/analytics/web/` endpoint and IndexedDB `computeWebAnalytics` client engine providing deep off-task ratios, top domains, switching rates, and deterministic insights.
    - **Gamification Rewards:** Quests (`CLEAN_BROWSER_SESSION`) and badges (`CLEAN_BROWSER`, `TAB_TAMER`) rewarding disciplined browsing without punitive deductions.
+10. **Premium Passes & Hosted Checkout (Module 11):**
+    - Non-predatory Study Passes (`MockGateway`, `SSLCommerz`, `bKash`, lazy-loaded `Stripe`) with zero card/CVV storage and runtime invariants protecting `NEVER_PAYWALLED_FEATURES`.
+11. **B2B Organization & Classroom Dashboard (Module 12):**
+    - Institution portal (`/org/*`) and student classrooms (`/app/classes/*`) with K-Anonymity ($K \ge 5$) cohort suppression, 3-tier student consent, mandatory staff TOTP 2FA, immutable `ViewAudit` logs, and institution seat licenses.
+12. **Smart Task Planner (Module 13):**
+    - Interactive tasks, subtasks, checklists, List & Kanban views (`/app/tasks`), task-to-session focus tracking, deadline reminders, and AI Coach task prioritization.
+13. **Smart Scheduling & Calendar Integration (Module 14):**
+    - Productivity DNA-driven weekly schedule generator (`/app/schedule`), Google Calendar & Outlook OAuth 2.0 sync with Fernet-encrypted tokens, conflict detection, and `.ics` import/export.
+14. **Ambient Sounds Engine (Module 15):**
+    - 11 procedural Web Audio API soundscapes with multi-track mixing, presets, favorites, smooth gain fading, and Pomodoro break ducking/pausing.
+15. **Advanced Custom Themes (Module 16):**
+    - Centralized CSS-variable design tokens supporting Cyber Dark, Light Paper, Synthwave, Warm Sepia, and Low-Power Monochrome with `cosmetic_themes` entitlement enforcement.
+16. **Multi-Profile Support (Module 17):**
+    - Independent student profiles under a single authorized account with server-enforced `X-FocusMate-Profile-Id` IDOR protection, isolated sessions/tasks/schedules, and Parent summary controls.
+17. **Final Integration & Production QA (Module 18):**
+    - Full cross-module integration tests, security/performance audit, bundle budget verification, and module documentation (`docs/modules/MODULE_13..18_*.md`).
 
 ---
 
