@@ -108,6 +108,9 @@ const ClassroomStudentPage = lazy(() => import('./pages/classes/ClassroomStudent
 // Module 13 Smart Task Planner Page
 const TasksPage = lazy(() => import('./pages/TasksPage'));
 
+// Module 14 Smart Scheduling & Calendar Page
+const SchedulePage = lazy(() => import('./pages/SchedulePage'));
+
 // Auth Lifecycle Pages
 const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage'));
 const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage'));
@@ -917,6 +920,19 @@ function AppContent() {
                     <span>📋</span>
                     <span>টাস্ক প্ল্যানার</span>
                   </NavLink>
+
+                  <NavLink
+                    to="/app/schedule"
+                    className={({ isActive }) =>
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
+                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      }`
+                    }
+                  >
+                    <span>📅</span>
+                    <span>শিডিউল</span>
+                  </NavLink>
                 </nav>
               </div>
 
@@ -1301,6 +1317,16 @@ function AppContent() {
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <TasksPage />
+            </Suspense>
+          }
+        />
+
+        {/* Module 14 Smart Scheduling & Calendar Route */}
+        <Route
+          path="/app/schedule"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <SchedulePage />
             </Suspense>
           }
         />

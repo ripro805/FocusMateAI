@@ -34,6 +34,8 @@ ALLOWED_SETTINGS_KEYS = {
     # Module 13 Smart Task Planner reminder settings
     'taskRemindersEnabled',
     'taskReminderHoursBefore',
+    # Module 14 Calendar auto-sync preference
+    'calendarAutoSync',
 }
 
 

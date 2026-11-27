@@ -22,6 +22,8 @@ urlpatterns = [
     path('api/v1/billing/', include('billing.urls')),
     path('api/v1/org/', include('orgs.urls')),
     path('api/v1/classes/', include('orgs.class_urls')),
+    path('api/v1/scheduling/', include('scheduling.urls')),
+    path('api/v1/calendar/', include('scheduling.calendar_urls')),
 
     # OpenAPI 3 Schema & Swagger UI
     path('api/v1/schema/', SpectacularAPIView.as_view(), name='schema'),

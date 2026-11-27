@@ -4,13 +4,17 @@
  */
 
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import FeedbackButtons from './FeedbackButtons.jsx';
+import { importWeeklyPlanToSchedule } from '../../api/scheduling.js';
 import { useT, useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function WeeklyPlanCard({ planReport, onApplyPomodoro }) {
   const t = useT();
   const { formatNumber } = useI18n();
   const [applied, setApplied] = useState(false);
+  const [sentToSchedule, setSentToSchedule] = useState(null);
+  const [sending, setSending] = useState(false);
 
   if (!planReport) return null;
 
@@ -97,9 +101,36 @@ export default function WeeklyPlanCard({ planReport, onApplyPomodoro }) {
 
       {/* 7-Day Schedule Grid */}
       <div className="space-y-3">
-        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-          {t('coach.daily_focus_schedule')}
-        </h4>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            {t('coach.daily_focus_schedule')}
+          </h4>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={sending}
+              onClick={async () => {
+                setSending(true);
+                try {
+                  const res = await importWeeklyPlanToSchedule(reportId);
+                  setSentToSchedule(`Added ${res.created_count} proposed blocks for review`);
+                } catch {
+                  setSentToSchedule('Open Schedule page to sync');
+                } finally {
+                  setSending(false);
+                }
+              }}
+              className="px-3 py-1 rounded-lg text-[11px] font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition"
+            >
+              {sending ? 'Sending...' : '📅 Review & Sync to Calendar'}
+            </button>
+            {sentToSchedule && (
+              <Link to="/app/schedule" className="text-[11px] text-cyan-400 underline">
+                {sentToSchedule} →
+              </Link>
+            )}
+          </div>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-7 gap-3">
           {days.map((d, idx) => (
             <div
