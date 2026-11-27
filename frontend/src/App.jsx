@@ -62,6 +62,10 @@ import { useLowPowerMode } from './hooks/useLowPowerMode';
 import { useCoachPredictions } from './hooks/useCoachPredictions';
 import { useT } from './i18n/I18nContext';
 
+// Module 15 Ambient Sounds Engine
+import { AmbientAudioProvider, useAmbientAudio } from './context/AmbientAudioContext';
+import AmbientSoundsPanel from './components/audio/AmbientSoundsPanel';
+
 // Module 9 On-Device Phone Detection
 import { usePhoneDetection } from './hooks/usePhoneDetection';
 import { PhoneConsentDialog } from './components/phone/PhoneConsentDialog';
@@ -141,6 +145,7 @@ function AppContent() {
   const { predictions } = useCoachPredictions(isAuthenticated && !isParent);
 
   const isAppRoute = location.pathname.startsWith('/app') || location.pathname.startsWith('/org');
+  const ambientAudio = useAmbientAudio();
 
   // Local Settings & State
   const [settings, setSettings] = useState(() => loadSettings());
@@ -544,6 +549,14 @@ function AppContent() {
     }
   }, [engineState.fatigueLevel, pomodoro.isFocus, pomodoro.checkSmartBreak]);
 
+  // Module 15 Ambient Sounds Focus & Break Sync
+  useEffect(() => {
+    ambientAudio.syncFocusSessionState({
+      isSessionActive: isCameraActive,
+      isBreak: pomodoro.isBreak,
+    });
+  }, [isCameraActive, pomodoro.isBreak]);
+
   // Start Live Session
   const handleStartSession = async () => {
     unlockAudio();
@@ -938,6 +951,20 @@ function AppContent() {
 
               {/* Right Badges & Controls */}
               <div className="flex items-center gap-2.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => ambientAudio.setIsPanelOpen(true)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border transition ${
+                    ambientAudio.isPlaying
+                      ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.25)]'
+                      : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-cyan-500/40'
+                  }`}
+                  title="Ambient Sounds Engine"
+                >
+                  <span>🎧</span>
+                  <span className="hidden sm:inline">{ambientAudio.isPlaying ? 'Playing' : 'Sounds'}</span>
+                </button>
+
                 <XPBar stats={gamification.stats} showStreak={settings.showStreakOnHeader !== false} />
 
                 <SyncBadge
@@ -1417,6 +1444,7 @@ function AppContent() {
       )}
       {/* PWA Manager (Update deferral during active study & Install prompt) */}
       <PwaManager isSessionActive={isCameraActive} />
+      <AmbientSoundsPanel />
     </div>
   );
 }
@@ -1424,7 +1452,9 @@ function AppContent() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppContent />
+      <AmbientAudioProvider>
+        <AppContent />
+      </AmbientAudioProvider>
     </BrowserRouter>
   );
 }
