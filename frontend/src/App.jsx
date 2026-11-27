@@ -34,6 +34,7 @@ import { useAlerts } from './hooks/useAlerts';
 import { checkBackendHealth } from './api/client';
 import { ATTENTION_STATES } from './lib/constants';
 import { loadSettings, saveSettings } from './lib/sensitivity';
+import { getActiveTaskFromStorage } from './lib/tasks/taskUtils';
 
 // Modals & Floating UI Components
 import { BackgroundFX } from './components/BackgroundFX';
@@ -103,6 +104,9 @@ const OrgSeatsPage = lazy(() => import('./pages/org/OrgSeatsPage'));
 const ClassroomDetailPage = lazy(() => import('./pages/org/ClassroomDetailPage'));
 const ClassroomListPage = lazy(() => import('./pages/classes/ClassroomListPage'));
 const ClassroomStudentPage = lazy(() => import('./pages/classes/ClassroomStudentPage'));
+
+// Module 13 Smart Task Planner Page
+const TasksPage = lazy(() => import('./pages/TasksPage'));
 
 // Auth Lifecycle Pages
 const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage'));
@@ -500,8 +504,10 @@ function AppContent() {
       }
       const result = await stopRecording();
       if (result && result.isEligible) {
+        const activeTask = getActiveTaskFromStorage();
         const { payload, isGuest, rewards } = await saveCompletedSession(result.data, {
-          subjectId: activeSubject?.id,
+          subjectId: activeSubject?.id || activeTask?.subject || undefined,
+          taskId: activeTask?.id || undefined,
           sensitivity: settings.sensitivity,
           gentleMode: settings.gentleMode,
           calibrated: Boolean(profile?.isCalibrated),
@@ -574,8 +580,10 @@ function AppContent() {
 
       const result = await stopRecording();
       if (result && result.isEligible) {
+        const activeTask = getActiveTaskFromStorage();
         const { payload, isGuest, rewards } = await saveCompletedSession(result.data, {
-          subjectId: activeSubject?.id,
+          subjectId: activeSubject?.id || activeTask?.subject || undefined,
+          taskId: activeTask?.id || undefined,
           sensitivity: settings.sensitivity,
           gentleMode: settings.gentleMode,
           calibrated: Boolean(profile?.isCalibrated),
@@ -637,9 +645,8 @@ function AppContent() {
   return (
     <div
       onClick={lowPower.isDimmed ? lowPower.wakeScreen : undefined}
-      className={`relative min-h-screen text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200 pb-16 md:pb-0 ${
-        lowPower.isLowPowerMode ? 'oled-mode' : ''
-      } ${lowPower.isDimmed ? 'oled-dimmed' : ''}`}
+      className={`relative min-h-screen text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200 pb-16 md:pb-0 ${lowPower.isLowPowerMode ? 'oled-mode' : ''
+        } ${lowPower.isDimmed ? 'oled-dimmed' : ''}`}
     >
       {/* Background Atmosphere FX */}
       <BackgroundFX state={isCameraActive ? engineState.state : ATTENTION_STATES.IDLE} />
@@ -836,10 +843,9 @@ function AppContent() {
                     to="/app"
                     end
                     className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                        isActive
-                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
+                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
                       }`
                     }
                   >
@@ -850,10 +856,9 @@ function AppContent() {
                   <NavLink
                     to="/app/dashboard"
                     className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                        isActive
-                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
+                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
                       }`
                     }
                   >
@@ -864,10 +869,9 @@ function AppContent() {
                   <NavLink
                     to="/app/achievements"
                     className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                        isActive
-                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
+                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
                       }`
                     }
                   >
@@ -878,10 +882,9 @@ function AppContent() {
                   <NavLink
                     to="/app/report"
                     className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                        isActive
-                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
+                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
                       }`
                     }
                   >
@@ -892,15 +895,27 @@ function AppContent() {
                   <NavLink
                     to="/app/coach"
                     className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
-                        isActive
-                          ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                          : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
+                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
                       }`
                     }
                   >
                     <span>🧠</span>
                     <span>{t('nav.coach')}</span>
+                  </NavLink>
+
+                  <NavLink
+                    to="/app/tasks"
+                    className={({ isActive }) =>
+                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
+                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
+                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      }`
+                    }
+                  >
+                    <span>📋</span>
+                    <span>টাস্ক প্ল্যানার</span>
                   </NavLink>
                 </nav>
               </div>
@@ -925,11 +940,10 @@ function AppContent() {
                 />
 
                 <div
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border ${
-                    backendStatus.connected
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                      : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                  }`}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border ${backendStatus.connected
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
+                    }`}
                   title={
                     backendStatus.connected
                       ? 'Backend health endpoint active at /api/health/'
@@ -937,9 +951,8 @@ function AppContent() {
                   }
                 >
                   <span
-                    className={`w-2 h-2 rounded-full ${
-                      backendStatus.connected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'
-                    }`}
+                    className={`w-2 h-2 rounded-full ${backendStatus.connected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'
+                      }`}
                   />
                   <span className="hidden sm:inline">{backendStatus.connected ? 'Backend OK' : 'Offline'}</span>
                 </div>
@@ -1115,7 +1128,7 @@ function AppContent() {
               onApplyAdaptivePomodoro={(mins) => {
                 try {
                   localStorage.setItem('focusmate_pomodoro_work_duration', String(mins));
-                } catch {}
+                } catch { }
               }}
               phoneDetection={phoneDetection}
               onTogglePhone={handleTogglePhoneDetection}
@@ -1282,6 +1295,16 @@ function AppContent() {
           }
         />
 
+        {/* Module 13 Smart Task Planner Route */}
+        <Route
+          path="/app/tasks"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <TasksPage />
+            </Suspense>
+          }
+        />
+
         {/* Legacy redirects */}
         <Route path="/dashboard" element={<Navigate to="/app/dashboard" replace />} />
         <Route path="/achievements" element={<Navigate to="/app/achievements" replace />} />
@@ -1313,8 +1336,7 @@ function AppContent() {
             to="/app"
             end
             className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
               }`
             }
           >
@@ -1325,8 +1347,7 @@ function AppContent() {
           <NavLink
             to="/app/dashboard"
             className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
               }`
             }
           >
@@ -1337,8 +1358,7 @@ function AppContent() {
           <NavLink
             to="/app/achievements"
             className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
               }`
             }
           >
@@ -1349,8 +1369,7 @@ function AppContent() {
           <NavLink
             to="/app/report"
             className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
               }`
             }
           >
@@ -1361,8 +1380,7 @@ function AppContent() {
           <NavLink
             to="/app/coach"
             className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${
-                isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
               }`
             }
           >

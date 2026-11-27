@@ -448,3 +448,146 @@ class CoachHealthView(APIView):
             'global_budget': budget,
             'budget_exceeded': tokens_used >= budget,
         })
+
+
+class TaskRecommendationsView(APIView):
+    """
+    GET /api/v1/coach/task-recommendations/
+    Module 13: Analyzes user's incomplete and upcoming StudyTasks alongside
+    adaptive Pomodoro predictions and the latest Weekly Study Plan.
+    Never fabricates completed work or progress.
+    """
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from studies.models import StudyTask
+        from studies.task_serializers import is_task_overdue, compute_progress
+
+        user = request.user
+        now = timezone.now()
+        today = timezone.localdate()
+        lang = getattr(getattr(user, 'profile', None), 'coach_language', 'bn') or 'bn'
+
+        incomplete_tasks = list(
+            StudyTask.objects.filter(user=user)
+            .exclude(status='completed')
+            .select_related('subject')
+            .prefetch_related('subtasks')
+        )
+
+        adaptive_pomodoro = suggest_adaptive_pomodoro(user)
+        block_mins = adaptive_pomodoro.get('focus_minutes', 25) or 25
+
+        latest_plan = CoachReport.objects.filter(
+            user=user, kind='weekly_plan'
+        ).order_by('-created_at').first()
+        plan_days = []
+        if latest_plan and isinstance(latest_plan.output, dict):
+            plan_days = latest_plan.output.get('days', []) or []
+
+        priority_weights = {'urgent': 40, 'high': 30, 'medium': 20, 'low': 10}
+        recommendations = []
+
+        for task in incomplete_tasks:
+            overdue = is_task_overdue(task, now=now, today=today)
+            score = priority_weights.get(task.priority, 10)
+            urgency_tag = 'normal'
+
+            if overdue:
+                score += 50
+                urgency_tag = 'overdue'
+            elif (task.deadline and (task.deadline - now).total_seconds() <= 86400) or (
+                task.due_date and task.due_date <= today
+            ):
+                score += 30
+                urgency_tag = 'due_soon'
+            elif task.due_date and (task.due_date - today).days <= 3:
+                score += 15
+                urgency_tag = 'upcoming'
+
+            actual_mins = round((task.actual_focused_seconds or 0) / 60.0, 1)
+            est_mins = task.estimated_minutes or 30
+            remaining_mins = max(10, round(est_mins - actual_mins))
+            suggested_blocks = max(1, round(remaining_mins / block_mins))
+            sub_prog = compute_progress(list(task.subtasks.all()))
+
+            # Match against latest Weekly Study Plan if available
+            matched_slot = None
+            subj_name = task.subject.name if task.subject else None
+            for day_entry in plan_days:
+                if not isinstance(day_entry, dict):
+                    continue
+                blocks = day_entry.get('blocks') or day_entry.get('slots') or []
+                for blk in blocks:
+                    if isinstance(blk, dict):
+                        blk_subj = str(blk.get('subject') or blk.get('focus') or '').lower()
+                        if subj_name and subj_name.lower() in blk_subj:
+                            matched_slot = {
+                                'day': day_entry.get('day') or day_entry.get('date'),
+                                'window': blk.get('time') or blk.get('window') or 'Scheduled Block',
+                            }
+                            break
+                if matched_slot:
+                    break
+
+            if urgency_tag == 'overdue':
+                reason = (
+                    f"ডেডলাইন অতিক্রান্ত — {remaining_mins} মিনিট বাকি ({suggested_blocks}টি {block_mins}-মিনিটের ব্লক)"
+                    if lang == 'bn'
+                    else f"Overdue — {remaining_mins}m remaining ({suggested_blocks} x {block_mins}m focus blocks)"
+                )
+            elif urgency_tag == 'due_soon':
+                reason = (
+                    f"আজ/২৪ ঘণ্টার মধ্যে জমা — অগ্রাধিকার: {task.priority}"
+                    if lang == 'bn'
+                    else f"Due within 24h — priority: {task.priority}"
+                )
+            else:
+                reason = (
+                    f"প্রস্তাবিত {suggested_blocks}টি ফোকাস ব্লক ({block_mins} মি. প্রতিটি)"
+                    if lang == 'bn'
+                    else f"Recommended {suggested_blocks} focus block(s) of {block_mins}m each"
+                )
+
+            recommendations.append({
+                'task_id': str(task.id),
+                'title': task.title,
+                'subject_name': subj_name,
+                'priority': task.priority,
+                'status': task.status,
+                'urgency': urgency_tag,
+                'score': score,
+                'estimated_minutes': est_mins,
+                'actual_focused_minutes': actual_mins,
+                'remaining_minutes': remaining_mins,
+                'suggested_duration_minutes': min(remaining_mins, block_mins * suggested_blocks),
+                'recommended_pomodoro_blocks': suggested_blocks,
+                'recommended_block_minutes': block_mins,
+                'subtask_progress': sub_prog,
+                'weekly_plan_slot': matched_slot,
+                'reason': reason,
+            })
+
+        recommendations.sort(key=lambda r: (-r['score'], r['remaining_minutes']))
+
+        if not recommendations:
+            summary = (
+                "আপনার কোনো অসম্পূর্ণ টাস্ক নেই! নতুন টাস্ক যোগ করে পড়াশোনা শুরু করুন।"
+                if lang == 'bn'
+                else "You have no incomplete tasks. Add a new study task to get personalized recommendations."
+            )
+        else:
+            top = recommendations[0]
+            summary = (
+                f"প্রথমে '{top['title']}' দিয়ে শুরু করার পরামর্শ দেওয়া হচ্ছে ({top['recommended_pomodoro_blocks']}x{block_mins} মিনিট ব্লক)।"
+                if lang == 'bn'
+                else f"Start with '{top['title']}' ({top['recommended_pomodoro_blocks']} x {block_mins}m focus blocks)."
+            )
+
+        return Response({
+            'incomplete_count': len(recommendations),
+            'recommended_block_minutes': block_mins,
+            'has_weekly_plan': bool(latest_plan),
+            'summary': summary,
+            'recommendations': recommendations[:10],
+        })

@@ -16,5 +16,6 @@ urlpatterns = [
     path('reports/<uuid:report_id>/feedback/', views.CoachFeedbackView.as_view(), name='coach-feedback'),
     path('data/', views.CoachDataDeleteView.as_view(), name='coach-data-delete'),
     path('predictions/', views.PredictionsView.as_view(), name='coach-predictions'),
+    path('task-recommendations/', views.TaskRecommendationsView.as_view(), name='coach-task-recommendations'),
     path('health/', views.CoachHealthView.as_view(), name='coach-health'),
 ]

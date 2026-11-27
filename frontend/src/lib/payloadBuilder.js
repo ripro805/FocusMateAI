@@ -96,6 +96,7 @@ export function buildSessionPayload(recorderData, options = {}) {
   return {
     client_id: clientId,
     subject: options.subjectId ? Number(options.subjectId) : null,
+    task: options.taskId || null,
     started_at: startedAt,
     ended_at: endedAt,
     duration_seconds: durationSeconds,

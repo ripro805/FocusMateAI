@@ -71,6 +71,127 @@ class Subject(models.Model):
         return f"{self.name} ({self.user.email})"
 
 
+TASK_PRIORITY_CHOICES = [
+    ('low', 'Low'),
+    ('medium', 'Medium'),
+    ('high', 'High'),
+    ('urgent', 'Urgent'),
+]
+
+TASK_STATUS_CHOICES = [
+    ('todo', 'To Do'),
+    ('in_progress', 'In Progress'),
+    ('completed', 'Completed'),
+]
+
+TASK_CATEGORY_CHOICES = [
+    ('study', 'Study'),
+    ('assignment', 'Assignment'),
+    ('exam_prep', 'Exam Prep'),
+    ('reading', 'Reading'),
+    ('project', 'Project'),
+    ('revision', 'Revision'),
+    ('other', 'Other'),
+]
+
+
+class StudyTask(models.Model):
+    """
+    Module 13: Smart Task Planner parent task linked to an optional Subject.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='tasks'
+    )
+    subject = models.ForeignKey(
+        Subject,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='tasks'
+    )
+    title = models.CharField(max_length=160)
+    description = models.TextField(blank=True, default='')
+    priority = models.CharField(max_length=12, choices=TASK_PRIORITY_CHOICES, default='medium')
+    category = models.CharField(max_length=30, choices=TASK_CATEGORY_CHOICES, default='study')
+    status = models.CharField(max_length=20, choices=TASK_STATUS_CHOICES, default='todo')
+    due_date = models.DateField(null=True, blank=True)
+    deadline = models.DateTimeField(null=True, blank=True)
+    estimated_minutes = models.PositiveIntegerField(default=30)
+    actual_focused_seconds = models.PositiveIntegerField(default=0)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', 'status']),
+            models.Index(fields=['user', 'due_date']),
+            models.Index(fields=['user', 'priority']),
+        ]
+
+    def __str__(self):
+        return f"{self.title} [{self.status}] ({self.user.email})"
+
+    def recalculate_focused_seconds(self):
+        total = 0
+        for sess in self.sessions.all():
+            focus_part = (sess.focused_seconds or 0) + (sess.reading_seconds or 0)
+            total += focus_part if focus_part > 0 else (sess.duration_seconds or 0)
+        self.actual_focused_seconds = total
+        self.save(update_fields=['actual_focused_seconds', 'updated_at'])
+        return total
+
+
+class Subtask(models.Model):
+    """
+    Module 13: Subtask under a parent StudyTask.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    task = models.ForeignKey(
+        StudyTask,
+        on_delete=models.CASCADE,
+        related_name='subtasks'
+    )
+    title = models.CharField(max_length=160)
+    is_completed = models.BooleanField(default=False)
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['order', 'created_at']
+
+    def __str__(self):
+        return f"{self.title} ({'Done' if self.is_completed else 'Pending'})"
+
+
+class TaskChecklistItem(models.Model):
+    """
+    Module 13: Interactive checklist item under a parent StudyTask.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    task = models.ForeignKey(
+        StudyTask,
+        on_delete=models.CASCADE,
+        related_name='checklist_items'
+    )
+    text = models.CharField(max_length=200)
+    is_completed = models.BooleanField(default=False)
+    order = models.PositiveIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['order', 'created_at']
+
+    def __str__(self):
+        return f"{self.text} ({'Checked' if self.is_completed else 'Unchecked'})"
+
+
 class StudySession(models.Model):
     """
     Complete telemetry record of a study session.
@@ -88,6 +209,13 @@ class StudySession(models.Model):
     )
     subject = models.ForeignKey(
         Subject,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='sessions'
+    )
+    task = models.ForeignKey(
+        StudyTask,
         on_delete=models.SET_NULL,
         null=True,
         blank=True,

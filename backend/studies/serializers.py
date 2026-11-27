@@ -3,7 +3,7 @@ import json
 from datetime import timedelta
 from django.utils import timezone
 from rest_framework import serializers
-from .models import Subject, StudySession, SessionEvent, EVENT_TYPE_CHOICES
+from .models import Subject, StudyTask, StudySession, SessionEvent, EVENT_TYPE_CHOICES
 
 
 class SubjectSerializer(serializers.ModelSerializer):
@@ -54,6 +54,7 @@ class StudySessionDetailSerializer(serializers.ModelSerializer):
     events = SessionEventSerializer(many=True, read_only=True)
     subject_name = serializers.CharField(source='subject.name', read_only=True)
     subject_color = serializers.CharField(source='subject.color', read_only=True)
+    task_title = serializers.CharField(source='task.title', read_only=True, default=None)
 
     class Meta:
         model = StudySession
@@ -63,6 +64,8 @@ class StudySessionDetailSerializer(serializers.ModelSerializer):
             'subject',
             'subject_name',
             'subject_color',
+            'task',
+            'task_title',
             'started_at',
             'ended_at',
             'duration_seconds',
@@ -187,6 +190,7 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
             'id',
             'client_id',
             'subject',
+            'task',
             'started_at',
             'ended_at',
             'duration_seconds',
@@ -470,6 +474,16 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
                 'subject': "Selected subject does not belong to the current user."
             })
 
+        # Task ownership check & auto-subject association
+        task = attrs.get('task')
+        if task:
+            if task.user_id != user.id:
+                raise serializers.ValidationError({
+                    'task': "Selected task does not belong to the current user."
+                })
+            if not subject and task.subject_id:
+                attrs['subject'] = task.subject
+
         return attrs
 
     def create(self, validated_data):
@@ -499,6 +513,9 @@ class StudySessionCreateSerializer(serializers.ModelSerializer):
 
         self.is_duplicate = False
         session = StudySession.objects.create(**validated_data)
+
+        if session.task:
+            session.task.recalculate_focused_seconds()
 
         # Bulk create nested events
         if events_data:

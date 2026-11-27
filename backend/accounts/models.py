@@ -31,6 +31,9 @@ ALLOWED_SETTINGS_KEYS = {
     'questsEnabled',
     'showStreakOnHeader',
     'shareCardIncludeName',
+    # Module 13 Smart Task Planner reminder settings
+    'taskRemindersEnabled',
+    'taskReminderHoursBefore',
 }
 
 
