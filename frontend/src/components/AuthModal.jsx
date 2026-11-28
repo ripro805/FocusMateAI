@@ -55,6 +55,37 @@ export default function AuthModal({ isOpen, onClose, defaultMode = 'login', onAu
     }
   };
 
+  const DEMO_ACCOUNTS = import.meta.env.DEV
+    ? [
+        { name: 'Alex Morgan', email: 'alex.morgan@demo.focusmate.local', badge: 'High Focus · 88%+' },
+        { name: 'Sarah Johnson', email: 'sarah.johnson@demo.focusmate.local', badge: 'Average · 74%' },
+        { name: 'Daniel Smith', email: 'daniel.smith@demo.focusmate.local', badge: 'Distracted · 54%' },
+        { name: 'Emma Wilson', email: 'emma.wilson@demo.focusmate.local', badge: 'Night Owl · 83%' },
+        { name: 'Ryan Cooper', email: 'ryan.cooper@demo.focusmate.local', badge: 'Improving · 52→85%' },
+      ]
+    : [];
+
+  const handleDemoLogin = async (demoEmail) => {
+    setErrorMsg('');
+    setFieldErrors({});
+    setEmail(demoEmail);
+    setPassword('DemoFocus!2026');
+    setIsSubmitting(true);
+    try {
+      await login({ email: demoEmail, password: 'DemoFocus!2026' });
+      if (guestCount > 0) {
+        setShowImportPrompt(true);
+      } else {
+        if (onAuthSuccess) onAuthSuccess();
+        onClose();
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Demo sign-in failed. Run seed_demo_data first.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const handleImportChoice = async (shouldImport) => {
     if (shouldImport) {
       await importGuestData();
@@ -278,6 +309,28 @@ export default function AuthModal({ isOpen, onClose, defaultMode = 'login', onAu
                   : language === 'bn' ? 'অ্যাকাউন্ট খুলুন' : 'Create Account'}
               </button>
             </form>
+
+            {import.meta.env.DEV && mode === 'login' && DEMO_ACCOUNTS.length > 0 && (
+              <div className="mt-4 pt-3 border-t border-slate-800/80">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan-400/90 mb-2">
+                  Demo Accounts (Dev Only)
+                </p>
+                <div className="grid grid-cols-1 gap-1.5 max-h-36 overflow-y-auto pr-1">
+                  {DEMO_ACCOUNTS.map((acct) => (
+                    <button
+                      key={acct.email}
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => handleDemoLogin(acct.email)}
+                      className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 hover:border-cyan-500/40 text-left transition disabled:opacity-50"
+                    >
+                      <span className="text-xs font-medium text-slate-200 truncate">{acct.name}</span>
+                      <span className="text-[10px] text-cyan-300/90 shrink-0 ml-2">{acct.badge}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="mt-4 pt-3 border-t border-slate-800/80 text-center text-xs text-slate-400">
               {language === 'bn' ? (
