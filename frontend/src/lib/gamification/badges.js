@@ -52,8 +52,9 @@ export function evaluateBadges(
   const maxPomodorosInSingleDay =
     Object.keys(pomodorosByDay).length > 0 ? Math.max(...Object.values(pomodorosByDay)) : 0;
 
+  const safeEvents = Array.isArray(events) ? events : [];
   const totalBreaksTaken =
-    events.filter((e) => e.type === 'break_end').length +
+    safeEvents.filter((e) => e.type === 'break_end').length +
     sessions.reduce((acc, s) => acc + (s.breaks_taken || 0), 0);
 
   // Comeback gap

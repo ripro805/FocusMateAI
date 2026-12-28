@@ -81,6 +81,8 @@ export function I18nProvider({ children }) {
   const value = useMemo(() => ({
     locale,
     setLocale,
+    lang: locale,
+    setLang: setLocale,
     useBengaliDigits,
     setUseBengaliDigits,
     t,

@@ -62,6 +62,14 @@ export default function ContactPage() {
                 <span className="text-slate-400">Security Vulnerability Disclosures:</span> <br />
                 <a href={`mailto:${LEGAL_CONFIG.contactEmail}`} className="text-cyan-400 font-mono hover:underline">{LEGAL_CONFIG.contactEmail}</a>
               </p>
+              <p>
+                <span className="text-slate-400">Entity & Registered Address:</span> <br />
+                <span className="text-slate-200">{LEGAL_CONFIG.companyName} — {LEGAL_CONFIG.registeredAddress}</span>
+              </p>
+              <p>
+                <span className="text-slate-400">Website & Source:</span> <br />
+                <a href={LEGAL_CONFIG.website} target="_blank" rel="noopener noreferrer" className="text-cyan-400 font-mono hover:underline">{LEGAL_CONFIG.website}</a>
+              </p>
             </div>
           </div>
 

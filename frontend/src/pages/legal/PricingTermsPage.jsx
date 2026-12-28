@@ -9,8 +9,8 @@ export default function PricingTermsPage() {
     <div className="min-h-screen bg-slate-950 text-slate-100 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto space-y-8 font-sans">
         <div className="border-b border-slate-800 pb-4">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
-            DRAFT FOR LEGAL COUNSEL REVIEW
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/30">
+            OFFICIAL PRICING TERMS
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-100 mt-3">
             {t('legal.pricing_terms_title') || 'Study Pass & Pricing Terms'}
@@ -47,7 +47,7 @@ export default function PricingTermsPage() {
           </section>
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-[11px] text-slate-400">
-            [PLACEHOLDER: Entity: {LEGAL_CONFIG.companyName}. Inquiries: {LEGAL_CONFIG.contactEmail}]
+            Entity: {LEGAL_CONFIG.companyName} • Address: {LEGAL_CONFIG.registeredAddress} • Inquiries: {LEGAL_CONFIG.contactEmail}
           </div>
         </div>
       </div>

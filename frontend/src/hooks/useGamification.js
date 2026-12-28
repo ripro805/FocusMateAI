@@ -53,30 +53,31 @@ export function useGamification() {
       } else {
         // Guest mode: Pure on-device calculation from IndexedDB sessions
         const guestSessions = (await getGuestSessions()) || [];
-        const computed = computeGamificationState(guestSessions, {
-          userId: 'guest',
+        const computed = computeGamificationState(guestSessions, [], {
+          user_id: 'guest',
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka',
-          dailyGoalMinutes: 120,
+          daily_goal_minutes: 120,
         });
 
+        const earnedBadges = (computed.badges || []).filter((b) => b.earned);
         setStats({
-          total_xp: computed.stats.total_xp,
-          level: computed.stats.level,
-          level_title: computed.stats.level_title,
-          current_xp_in_level: computed.stats.current_xp_in_level,
-          xp_needed_for_next: computed.stats.xp_needed_for_next,
-          level_progress: computed.stats.level_progress,
-          current_streak: computed.stats.current_streak,
-          longest_streak: computed.stats.longest_streak,
-          freezes_available: computed.stats.freezes_available,
-          qualifying_days_count: computed.stats.qualifying_days_count,
-          badges_count: computed.stats.badges_count,
-          total_badges: computed.stats.total_badges,
+          total_xp: computed.total_xp ?? 0,
+          level: computed.level ?? 1,
+          level_title: computed.level_title || `Lv.${computed.level ?? 1}`,
+          current_xp_in_level: computed.xp_into_level ?? 0,
+          xp_needed_for_next: computed.xp_for_next_level ?? 100,
+          level_progress: computed.progress ?? 0,
+          current_streak: computed.streak?.current ?? 0,
+          longest_streak: computed.streak?.longest ?? 0,
+          freezes_available: computed.streak?.freezes_available ?? 2,
+          qualifying_days_count: computed.streak?.qualifying_days_count ?? 0,
+          badges_count: earnedBadges.length,
+          total_badges: (computed.badges || []).length || 25,
         });
 
-        setQuests(computed.quests || []);
+        setQuests(computed.today_quests || []);
         setBadges(computed.badges || []);
-        setStreakCalendar(computed.calendar || []);
+        setStreakCalendar(computed.streak?.calendar || []);
       }
     } catch (err) {
       console.warn('[useGamification] Fetch error:', err);

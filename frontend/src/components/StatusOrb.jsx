@@ -15,17 +15,18 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ATTENTION_STATES, STATE_CONFIG } from '../lib/constants';
+import { useI18n } from '../i18n/I18nContext';
 
 // Friendly labels for primary reasons
 const REASON_LABELS = {
-  eyes_closed: 'Eyes Closed (চোখ বন্ধ)',
-  microsleep: 'Microsleep Detected (>1s) (মাইক্রোস্লিপ)',
-  nodding_off: 'Nodding Off (মাথা ঝুঁকে পড়া)',
-  yawning: 'Frequent Yawning (ঘন ঘন হাই)',
-  perclos_high: 'High Fatigue / PERCLOS (ক্লান্তি ঝুঁকি)',
-  head_turned: 'Head Turned Away (মাথা অন্যদিকে ঘোরানো)',
-  gaze_away: 'Looking Away from Screen (স্ক্রিন থেকে দূরে তাকানো)',
-  no_face: 'Face Not in Frame (ক্যামেরার সামনে মুখ নেই)',
+  eyes_closed: { en: 'Eyes Closed', bn: 'চোখ বন্ধ' },
+  microsleep: { en: 'Microsleep Detected (>1s)', bn: 'মাইক্রোস্লিপ শনাক্ত (>১ সে.)' },
+  nodding_off: { en: 'Nodding Off', bn: 'মাথা ঝুঁকে পড়া' },
+  yawning: { en: 'Frequent Yawning', bn: 'ঘন ঘন হাই তোলা' },
+  perclos_high: { en: 'High Fatigue / PERCLOS', bn: 'ক্লান্তি ঝুঁকি' },
+  head_turned: { en: 'Head Turned Away', bn: 'মাথা অন্যদিকে ঘোরানো' },
+  gaze_away: { en: 'Looking Away from Screen', bn: 'স্ক্রিন থেকে দূরে তাকানো' },
+  no_face: { en: 'Face Not in Frame', bn: 'ক্যামেরার সামনে মুখ নেই' },
 };
 
 export function StatusOrb({
@@ -35,12 +36,15 @@ export function StatusOrb({
   reasons = [],
   fatigueLevel = 0,
 }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const effectiveState = isActive ? state : ATTENTION_STATES.IDLE;
   const config = STATE_CONFIG[effectiveState] || STATE_CONFIG[ATTENTION_STATES.IDLE];
 
   // Resolve primary reason display text
   const primaryKey = reason || (reasons && reasons.length > 0 ? reasons[0] : null);
-  const reasonText = primaryKey ? (REASON_LABELS[primaryKey] || primaryKey) : null;
+  const reasonEntry = primaryKey ? REASON_LABELS[primaryKey] : null;
+  const reasonText = reasonEntry ? (isBn ? reasonEntry.bn : reasonEntry.en) : primaryKey;
 
   // Animation variants per attention state
   const orbVariants = {
@@ -192,10 +196,26 @@ export function StatusOrb({
           }}
         >
           <span className="w-2 h-2 rounded-full" style={{ backgroundColor: config.color }} />
-          {config.badge}
+          {isBn
+            ? effectiveState === ATTENTION_STATES.FOCUSED
+              ? 'মনোযোগী'
+              : effectiveState === ATTENTION_STATES.DISTRACTED
+              ? 'অন্যমনস্ক'
+              : effectiveState === ATTENTION_STATES.DROWSY
+              ? 'তন্দ্রাচ্ছন্ন'
+              : 'স্ট্যান্ডবাই'
+            : config.badge}
         </div>
         <h4 className="font-heading text-lg font-bold text-white tracking-wide transition-colors duration-300">
-          {config.label}
+          {isBn
+            ? effectiveState === ATTENTION_STATES.FOCUSED
+              ? 'মনোযোগী ও সক্রিয়'
+              : effectiveState === ATTENTION_STATES.DISTRACTED
+              ? 'মনোযোগ বিচ্যুতি'
+              : effectiveState === ATTENTION_STATES.DROWSY
+              ? 'তন্দ্রা সতর্কতা'
+              : 'সেশন শুরু করতে প্রস্তুত'
+            : config.label}
         </h4>
 
         {/* Module 2: Subtitle displaying primary reason string */}
@@ -205,7 +225,15 @@ export function StatusOrb({
           </p>
         ) : (
           <p className="text-xs text-slate-400 max-w-xs mt-1 transition-colors duration-300">
-            {config.description}
+            {isBn
+              ? effectiveState === ATTENTION_STATES.FOCUSED
+                ? 'চমৎকার! পড়াশোনায় পূর্ণ মনোযোগ বজায় রয়েছে।'
+                : effectiveState === ATTENTION_STATES.DISTRACTED
+                ? 'দয়া করে স্ক্রিনে মনোযোগ ফিরিয়ে আনুন।'
+                : effectiveState === ATTENTION_STATES.DROWSY
+                ? 'ক্লান্তি শনাক্ত হয়েছে; প্রয়োজনে ছোট বিরতি নিন।'
+                : 'ফোকাস ট্র্যাকিং শুরু করতে "সেশন শুরু করুন"-এ ক্লিক করুন।'
+              : config.description}
           </p>
         )}
       </div>

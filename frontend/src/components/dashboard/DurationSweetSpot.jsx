@@ -5,23 +5,24 @@
  */
 import React from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell, CartesianGrid } from 'recharts';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
-function CustomTooltip({ active, payload }) {
+function CustomTooltip({ active, payload, isBn }) {
   if (!active || !payload || payload.length === 0) return null;
   const d = payload[0].payload;
 
   return (
     <div className="cyber-glass rounded-xl p-3 border border-slate-700 bg-slate-900/95 text-xs space-y-1">
       <div className="font-bold text-white border-b border-slate-800 pb-1">
-        সেশনের দৈর্ঘ্য: {d.bucket}
+        {isBn ? 'সেশনের দৈর্ঘ্য:' : 'Session length:'} {d.bucket}
       </div>
       <div className="text-slate-300">
-        সেশন সংখ্যা: <strong className="text-white">{d.sessions_count} টি</strong>
+        {isBn ? 'সেশন সংখ্যা:' : 'Sessions:'} <strong className="text-white">{d.sessions_count}</strong>
       </div>
       <div className="text-slate-300">
-        গড় ফোকাস স্কোর:{' '}
+        {isBn ? 'গড় ফোকাস স্কোর:' : 'Avg focus score:'}{' '}
         <strong className="text-emerald-400">
-          {d.avg_weighted_score !== null ? `${d.avg_weighted_score}%` : 'ডাটা নেই'}
+          {d.avg_weighted_score !== null ? `${d.avg_weighted_score}%` : (isBn ? 'ডাটা নেই' : 'No data')}
         </strong>
       </div>
     </div>
@@ -29,6 +30,8 @@ function CustomTooltip({ active, payload }) {
 }
 
 export default function DurationSweetSpot({ durationBuckets = [] }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   if (!durationBuckets || durationBuckets.length === 0) return null;
 
   // Find sweet spot (bucket with highest score with at least 1 session)
@@ -47,12 +50,12 @@ export default function DurationSweetSpot({ durationBuckets = [] }) {
           <div className="flex items-center gap-1.5 text-slate-300">
             <span>🎯</span>
             <span>
-              আপনার সুইট-স্পট:{' '}
+              {isBn ? 'আপনার সুইট-স্পট:' : 'Your sweet spot:'}{' '}
               <strong className="text-cyan-300">{sweetSpotBucket.bucket}</strong>
             </span>
           </div>
           <span className="text-emerald-400 font-bold">
-            {sweetSpotBucket.avg_weighted_score}% গড় ফোকাস
+            {sweetSpotBucket.avg_weighted_score}% {isBn ? 'গড় ফোকাস' : 'avg focus'}
           </span>
         </div>
       )}
@@ -74,7 +77,7 @@ export default function DurationSweetSpot({ durationBuckets = [] }) {
               axisLine={{ stroke: '#334155' }}
               unit="%"
             />
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip content={<CustomTooltip isBn={isBn} />} />
             <Bar dataKey="avg_weighted_score" radius={[4, 4, 0, 0]}>
               {durationBuckets.map((entry, index) => {
                 const isSweet = sweetSpotBucket && sweetSpotBucket.bucket === entry.bucket;

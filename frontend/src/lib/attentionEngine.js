@@ -140,7 +140,7 @@ export class AttentionEngine {
    * @param {number} [nowMs] - Timestamp (performance.now())
    * @returns {Object} Complete session state snapshot
    */
-  update({ ear, yaw, pitch, mar = 0.2, landmarks = null, faceFound, phone = null, web = null }, nowMs = performance.now()) {
+  update({ ear, yaw, pitch, mar = 0.2, landmarks = null, faceFound, phone = null, web = null, bookDetected = null }, nowMs = performance.now()) {
     // 1. Delta Time
     let deltaSec = 0;
     if (this.lastUpdateTime !== null) {
@@ -160,10 +160,13 @@ export class AttentionEngine {
     const smoothedMAR = faceFound ? this._smooth(this.marBuffer, mar) : 0.2;
 
     // 4. Reading/Writing Mode Evaluation (Studying Notes or Books)
-    // Auto condition: relative pitch tilted down 15°-45°, yaw within normal range, face stable
+    // Auto condition: relative pitch tilted down 15°-45°, yaw within normal range, face stable.
+    // When object detector is active (bookDetected !== null), require a book in frame to enter auto Reading Mode
+    // so bowing head at an empty table does NOT falsely trigger Reading Mode.
     const isAutoReadingPitch = smoothedPitch >= READING_PITCH_MIN && smoothedPitch <= READING_PITCH_MAX;
     const isYawStableForReading = Math.abs(smoothedYaw) <= this.activeThresholds.yawLimit;
-    const isAutoReadingActive = faceFound && isAutoReadingPitch && isYawStableForReading;
+    const isBookPresentOrDetectorOff = bookDetected === null || bookDetected === undefined || bookDetected === true;
+    const isAutoReadingActive = faceFound && isAutoReadingPitch && isYawStableForReading && isBookPresentOrDetectorOff;
 
     const isReadingMode = this.manualReadingMode || isAutoReadingActive;
 
@@ -209,6 +212,18 @@ export class AttentionEngine {
       ? this.gazeTracker.update(nowMs, landmarks, smoothedYaw)
       : { gazeH: 0.5, gazeV: 0.5, isOnScreen: true, isGazeDistracted: false, isValid: false };
 
+    // Phone distraction flags (used both for reading-mode suppression and priority 2 distraction)
+    const isPhoneAllowed = Boolean(phone && (phone.allowed || phone.isAllowed));
+    const isPhoneInUse = Boolean(phone && phone.state === 'in_use' && !isPhoneAllowed);
+    const isLookingAtVisiblePhone = Boolean(
+      phone &&
+      phone.state === 'visible_idle' &&
+      !isPhoneAllowed &&
+      faceFound &&
+      (gazeData.isGazeDistracted || smoothedPitch > 10 || Math.abs(smoothedYaw) > 15)
+    );
+    const isPhoneDistracted = isPhoneInUse || isLookingAtVisiblePhone;
+
     // 8. Continuous Eye Closure Tracking
     const isEyesClosed = faceFound && (effectiveEAR < currentThreshold || smoothedRawEAR < currentThreshold * 0.85);
     let continuousClosureS = 0;
@@ -252,8 +267,8 @@ export class AttentionEngine {
 
     // --- PRIORITY 2: DISTRACTION (Only if not already Drowsy) ---
     if (candidateState !== ATTENTION_STATES.DROWSY) {
-      // --- PHONE IN USE (overrides reading mode for distraction) ---
-      if (phone && phone.state === 'in_use' && !phone.allowed) {
+      // --- PHONE IN USE / LOOKING AT PHONE (overrides reading mode for distraction) ---
+      if (isPhoneDistracted) {
         candidateState = ATTENTION_STATES.DISTRACTED;
         reasons.push('ফোন ব্যবহার হচ্ছে / Phone in use');
       } else if (web && web.category === 'offtask' && !web.allowed) {
@@ -336,7 +351,7 @@ export class AttentionEngine {
       }
 
       // Accumulate phone-in-use time (not allowed)
-      if (phone && phone.state === 'in_use' && !phone.allowed) {
+      if (isPhoneDistracted) {
         this.timeInState.phone += deltaSec;
       }
 

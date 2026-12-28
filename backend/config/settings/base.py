@@ -153,7 +153,13 @@ SPECTACULAR_SETTINGS = {
     'COMPONENT_SPLIT_REQUEST': True,
 }
 
+from corsheaders.defaults import default_headers
+
 CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = list(default_headers) + [
+    'x-focusmate-client',
+    'x-focusmate-profile-id',
+]
 
 AUTH_COOKIE_NAME = 'refresh_token'
 AUTH_COOKIE_PATH = '/api/v1/auth/'
@@ -184,11 +190,11 @@ STRIPE_PUBLISHABLE_KEY = os.getenv('STRIPE_PUBLISHABLE_KEY', '')
 STRIPE_SECRET_KEY = os.getenv('STRIPE_SECRET_KEY', '')
 STRIPE_WEBHOOK_SECRET = os.getenv('STRIPE_WEBHOOK_SECRET', '')
 
-# Seller info snapshot placeholders for receipts
+# Seller info snapshot for receipts
 BILLING_SELLER_INFO = {
-    'company_name': '[PLACEHOLDER: FocusMate Technologies Ltd.]',
-    'address': '[PLACEHOLDER: Level 4, Kawran Bazar, Dhaka 1215, Bangladesh]',
-    'bin_vat_number': '[PLACEHOLDER: 000000000-0000]',
-    'support_email': 'support@focusmate.ai',
-    'contact_phone': '[PLACEHOLDER: +8801700000000]',
+    'company_name': os.getenv('SELLER_COMPANY_NAME', 'FocusMate AI (Md. Rifat Islam Rizvi)'),
+    'address': os.getenv('SELLER_ADDRESS', 'Dhaka, Bangladesh'),
+    'bin_vat_number': os.getenv('SELLER_BIN_VAT', 'N/A (Individual Developer)'),
+    'support_email': os.getenv('SELLER_SUPPORT_EMAIL', 'rifatrizviofficial001@gmail.com'),
+    'contact_phone': os.getenv('SELLER_CONTACT_PHONE', '+8801779554391'),
 }

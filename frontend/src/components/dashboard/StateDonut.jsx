@@ -5,6 +5,7 @@
 import React from 'react';
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
 import { STATE_COLORS } from '../../lib/analytics/timeline.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 function formatDuration(seconds) {
   const m = Math.round(seconds / 60);
@@ -14,7 +15,7 @@ function formatDuration(seconds) {
   return `${remM}m`;
 }
 
-function CustomTooltip({ active, payload }) {
+function CustomTooltip({ active, payload, isBn }) {
   if (!active || !payload || payload.length === 0) return null;
   const data = payload[0].payload;
 
@@ -25,13 +26,15 @@ function CustomTooltip({ active, payload }) {
         <span>{data.name}</span>
       </div>
       <div className="text-slate-300">
-        সময়: <strong className="text-white">{formatDuration(data.value)}</strong> ({data.percentage}%)
+        {isBn ? 'সময়:' : 'Time:'} <strong className="text-white">{formatDuration(data.value)}</strong> ({data.percentage}%)
       </div>
     </div>
   );
 }
 
 export default function StateDonut({ stateSplit }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   if (!stateSplit) return null;
 
   const total =
@@ -44,17 +47,17 @@ export default function StateDonut({ stateSplit }) {
   if (total === 0) {
     return (
       <div className="w-full h-56 flex items-center justify-center text-xs text-slate-500 font-mono">
-        কোনো স্টেট ডাটা নেই (No state data)
+        {isBn ? 'কোনো স্টেট ডাটা নেই' : 'No state data'}
       </div>
     );
   }
 
   const rawData = [
-    { name: 'ফোকাস (Focused)', key: 'focused', value: stateSplit.focused || 0, color: STATE_COLORS.focused },
-    { name: 'রিডিং (Reading)', key: 'reading', value: stateSplit.reading || 0, color: STATE_COLORS.reading },
-    { name: 'অন্যমনস্ক (Distracted)', key: 'distracted', value: stateSplit.distracted || 0, color: STATE_COLORS.distracted },
-    { name: 'ঘুমঘুম (Drowsy)', key: 'drowsy', value: stateSplit.drowsy || 0, color: STATE_COLORS.drowsy },
-    { name: 'অনুপস্থিত (Away)', key: 'away', value: stateSplit.away || 0, color: STATE_COLORS.away },
+    { name: isBn ? 'ফোকাস' : 'Focused', key: 'focused', value: stateSplit.focused || 0, color: STATE_COLORS.focused },
+    { name: isBn ? 'রিডিং' : 'Reading', key: 'reading', value: stateSplit.reading || 0, color: STATE_COLORS.reading },
+    { name: isBn ? 'অন্যমনস্ক' : 'Distracted', key: 'distracted', value: stateSplit.distracted || 0, color: STATE_COLORS.distracted },
+    { name: isBn ? 'তন্দ্রাচ্ছন্ন' : 'Drowsy', key: 'drowsy', value: stateSplit.drowsy || 0, color: STATE_COLORS.drowsy },
+    { name: isBn ? 'অনুপস্থিত' : 'Away', key: 'away', value: stateSplit.away || 0, color: STATE_COLORS.away },
   ].filter((d) => d.value > 0);
 
   const data = rawData.map((d) => ({
@@ -67,7 +70,7 @@ export default function StateDonut({ stateSplit }) {
       <div className="relative w-48 h-48 flex items-center justify-center">
         <ResponsiveContainer width="100%" height="100%">
           <PieChart>
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip content={<CustomTooltip isBn={isBn} />} />
             <Pie
               data={data}
               innerRadius={52}
@@ -86,7 +89,7 @@ export default function StateDonut({ stateSplit }) {
 
         {/* Center label */}
         <div className="absolute flex flex-col items-center justify-center text-center pointer-events-none">
-          <span className="text-[10px] font-mono uppercase text-slate-400">মোট সময়</span>
+          <span className="text-[10px] font-mono uppercase text-slate-400">{isBn ? 'মোট সময়' : 'TOTAL'}</span>
           <span className="font-heading font-black text-sm md:text-base text-white">
             {formatDuration(total)}
           </span>

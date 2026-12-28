@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useI18n } from '../i18n/I18nContext.jsx';
 import * as subjectsApi from '../api/subjects.js';
 
 const DEFAULT_SUBJECTS = [
@@ -13,6 +14,8 @@ const DEFAULT_SUBJECTS = [
 
 export default function SubjectPicker({ activeSubject, onSelectSubject, disabled = false }) {
   const { isAuthenticated } = useAuth();
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const [subjects, setSubjects] = useState(DEFAULT_SUBJECTS);
   const [isOpen, setIsOpen] = useState(false);
   const [newSubjectName, setNewSubjectName] = useState('');
@@ -86,7 +89,7 @@ export default function SubjectPicker({ activeSubject, onSelectSubject, disabled
           style={{ backgroundColor: activeSubject?.color || '#94A3B8' }}
         />
         <span className="truncate max-w-[140px]">
-          {activeSubject ? activeSubject.name : 'বিষয় নির্বাচন করুন'}
+          {activeSubject ? activeSubject.name : (isBn ? 'বিষয় নির্বাচন করুন' : 'Select Subject')}
         </span>
         <span className="text-[10px] text-slate-400">▼</span>
       </button>

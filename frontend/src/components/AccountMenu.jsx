@@ -1,13 +1,40 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import {
+  UserCog,
+  School,
+  Building2,
+  CreditCard,
+  History,
+  MonitorSmartphone,
+  MessageSquare,
+  KeyRound,
+  AlertTriangle,
+  LogOut,
+} from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useI18n } from '../i18n/I18nContext.jsx';
 import * as authApi from '../api/auth.js';
 import DeviceSessionsModal from './DeviceSessionsModal.jsx';
 import FeedbackModal from './FeedbackModal.jsx';
 
 export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
   const { user, isAuthenticated, logout, updateUserProfile } = useAuth();
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const [isOpen, setIsOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isOpen]);
 
   // Sub-modal states
   const [showDeviceSessions, setShowDeviceSessions] = useState(false);
@@ -97,17 +124,15 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
   const initial = (user?.profile?.display_name || user?.email || 'U')[0].toUpperCase();
 
   return (
-    <div className="relative inline-block text-left">
+    <div ref={menuRef} className="relative inline-block text-left">
       <button
         onClick={() => setIsOpen((prev) => !prev)}
-        className="flex items-center gap-2 p-1 pl-2.5 pr-3 rounded-full bg-slate-900 border border-slate-700 hover:border-cyan-400 transition"
+        title={user?.profile?.display_name || user?.email}
+        className="flex items-center gap-1.5 p-1 pr-2 rounded-full bg-slate-900/90 border border-slate-700/80 hover:border-cyan-400 transition hover:scale-105"
       >
-        <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 text-slate-950 font-black text-xs flex items-center justify-center">
+        <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 text-slate-950 font-black text-xs flex items-center justify-center shadow-sm">
           {initial}
         </div>
-        <span className="text-xs font-semibold text-slate-200 max-w-[100px] truncate">
-          {user?.profile?.display_name || user?.email?.split('@')[0]}
-        </span>
         <span className="text-[9px] text-slate-400">▼</span>
       </button>
 
@@ -123,11 +148,13 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
             {/* User Info Header */}
             <div className="p-2 border-b border-slate-800">
               <div className="text-sm font-bold text-white truncate">
-                {user?.profile?.display_name || 'Student'}
+                {user?.profile?.display_name || (isBn ? 'শিক্ষার্থী' : 'Student')}
               </div>
               <div className="text-xs text-slate-400 truncate">{user?.email}</div>
               <div className="mt-1 text-[11px] text-cyan-400">
-                দৈনিক লক্ষ্য: {user?.profile?.daily_goal_minutes || 120} মিনিট
+                {isBn
+                  ? `দৈনিক লক্ষ্য: ${user?.profile?.daily_goal_minutes || 120} মিনিট`
+                  : `Daily goal: ${user?.profile?.daily_goal_minutes || 120} min`}
               </div>
             </div>
 
@@ -135,10 +162,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
             <div className="py-1 space-y-0.5 text-xs">
               <button
                 onClick={handleOpenProfile}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2.5 transition group"
               >
-                <span>👤</span>
-                <span>প্রোফাইল ও লক্ষ্য এডিট</span>
+                <UserCog className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
+                <span>{isBn ? 'প্রোফাইল ও লক্ষ্য এডিট' : 'Edit Profile & Goal'}</span>
               </button>
 
               <button
@@ -146,10 +173,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
                   setIsOpen(false);
                   window.location.href = '/app/classes';
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2.5 transition group"
               >
-                <span>🏫</span>
-                <span>আমার ক্লাসরুম (My Classrooms)</span>
+                <School className="w-4 h-4 text-indigo-400 group-hover:scale-110 transition-transform" />
+                <span>{isBn ? 'আমার ক্লাসরুম' : 'My Classrooms'}</span>
               </button>
 
               <button
@@ -157,10 +184,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
                   setIsOpen(false);
                   window.location.href = '/org';
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2.5 transition group"
               >
-                <span>🏛️</span>
-                <span>শিক্ষাপ্রতিষ্ঠান পোর্টাল (Institutions)</span>
+                <Building2 className="w-4 h-4 text-sky-400 group-hover:scale-110 transition-transform" />
+                <span>{isBn ? 'শিক্ষাপ্রতিষ্ঠান পোর্টাল' : 'Institution Portal'}</span>
               </button>
 
               <button
@@ -168,10 +195,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
                   setIsOpen(false);
                   window.location.href = '/app/billing';
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2.5 transition group"
               >
-                <span>💳</span>
-                <span>বিলিং ও স্টাডি পাস (Billing & Passes)</span>
+                <CreditCard className="w-4 h-4 text-emerald-400 group-hover:scale-110 transition-transform" />
+                <span>{isBn ? 'বিলিং ও স্টাডি পাস' : 'Billing & Study Passes'}</span>
               </button>
 
               <button
@@ -179,10 +206,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
                   setIsOpen(false);
                   onOpenHistory();
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2.5 transition group"
               >
-                <span>📚</span>
-                <span>স্টাডি সেশন হিস্ট্রি</span>
+                <History className="w-4 h-4 text-violet-400 group-hover:scale-110 transition-transform" />
+                <span>{isBn ? 'স্টাডি সেশন হিস্ট্রি' : 'Study Session History'}</span>
               </button>
 
               <button
@@ -190,10 +217,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
                   setIsOpen(false);
                   setShowDeviceSessions(true);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2.5 transition group"
               >
-                <span>💻</span>
-                <span>সক্রিয় ডিভাইসসমূহ (Sessions)</span>
+                <MonitorSmartphone className="w-4 h-4 text-teal-400 group-hover:scale-110 transition-transform" />
+                <span>{isBn ? 'সক্রিয় ডিভাইসসমূহ' : 'Active Devices'}</span>
               </button>
 
               <button
@@ -201,10 +228,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
                   setIsOpen(false);
                   setShowFeedbackModal(true);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2.5 transition group"
               >
-                <span>💬</span>
-                <span>ফিডব্যাক বা মতামত</span>
+                <MessageSquare className="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" />
+                <span>{isBn ? 'ফিডব্যাক ও মতামত' : 'Send Feedback'}</span>
               </button>
 
               <button
@@ -212,10 +239,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
                   setIsOpen(false);
                   setShowPasswordModal(true);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 flex items-center gap-2.5 transition group"
               >
-                <span>🔑</span>
-                <span>পাসওয়ার্ড পরিবর্তন</span>
+                <KeyRound className="w-4 h-4 text-slate-300 group-hover:scale-110 transition-transform" />
+                <span>{isBn ? 'পাসওয়ার্ড পরিবর্তন' : 'Change Password'}</span>
               </button>
 
               <button
@@ -223,10 +250,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
                   setIsOpen(false);
                   setShowDeleteModal(true);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-red-950/40 text-red-400 flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-red-950/40 text-red-400 flex items-center gap-2.5 transition group"
               >
-                <span>⚠️</span>
-                <span>অ্যাকাউন্ট ডিলিট</span>
+                <AlertTriangle className="w-4 h-4 text-rose-400 group-hover:scale-110 transition-transform" />
+                <span>{isBn ? 'অ্যাকাউন্ট ডিলিট' : 'Delete Account'}</span>
               </button>
             </div>
 
@@ -237,10 +264,10 @@ export default function AccountMenu({ onOpenAuth, onOpenHistory }) {
                   setIsOpen(false);
                   logout();
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white text-xs font-semibold flex items-center gap-2 transition"
+                className="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white text-xs font-semibold flex items-center gap-2.5 transition group"
               >
-                <span>🚪</span>
-                <span>লগআউট (Sign Out)</span>
+                <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-400 transition-colors" />
+                <span>{isBn ? 'লগআউট' : 'Sign Out'}</span>
               </button>
             </div>
           </motion.div>

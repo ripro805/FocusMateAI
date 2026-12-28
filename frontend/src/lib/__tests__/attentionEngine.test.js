@@ -149,4 +149,50 @@ describe('AttentionEngine Master Decision Engine (lib/attentionEngine.js)', () =
     expect(result.state).toBe(ATTENTION_STATES.DROWSY);
     expect(result.reasons.some((r) => r.toLowerCase().includes('nodding'))).toBe(true);
   });
+
+  it('marks Distracted when phone is in_use or visible while looking down even if facing camera', () => {
+    let time = 1000;
+    const res1 = engine.update({
+      ear: 0.30,
+      yaw: 0,
+      pitch: 0,
+      mar: 0.18,
+      faceFound: true,
+      phone: { state: 'in_use', isAllowed: false },
+    }, time);
+    expect(res1.state).toBe(ATTENTION_STATES.DISTRACTED);
+
+    let res2;
+    for (let i = 0; i < 5; i++) {
+      time += 100;
+      res2 = engine.update({
+        ear: 0.30,
+        yaw: 0,
+        pitch: 16,
+        mar: 0.18,
+        faceFound: true,
+        phone: { state: 'visible_idle', isAllowed: false },
+      }, time);
+    }
+    expect(res2.state).toBe(ATTENTION_STATES.DISTRACTED);
+  });
+
+  it('does NOT enter auto Reading Mode when looking down at an empty desk (bookDetected=false)', () => {
+    let time = 1000;
+    let res;
+    for (let i = 0; i < 40; i++) {
+      res = engine.update({
+        ear: 0.25,
+        yaw: 0,
+        pitch: 28.0, // > 25 deg pitchLimit, looking down at empty table
+        mar: 0.18,
+        faceFound: true,
+        bookDetected: false,
+      }, time);
+      time += 100;
+    }
+
+    expect(res.isReadingMode).toBe(false);
+    expect(res.state).toBe(ATTENTION_STATES.DISTRACTED);
+  });
 });

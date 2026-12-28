@@ -6,6 +6,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
+import { useI18n } from '../i18n/I18nContext.jsx';
 import { useGamification } from '../hooks/useGamification.js';
 import LevelBadge from '../components/gamification/LevelBadge.jsx';
 import StreakFlame from '../components/gamification/StreakFlame.jsx';
@@ -20,6 +21,7 @@ import { recomputeGamification } from '../api/gamification.js';
 
 export default function AchievementsPage() {
   const { isAuthenticated, user, profile } = useAuth();
+  const { locale } = useI18n();
   const { stats, quests, badges, streakCalendar, isLoading, error, refresh } = useGamification();
 
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -27,7 +29,7 @@ export default function AchievementsPage() {
   const [isRecomputing, setIsRecomputing] = useState(false);
   const [recomputeMessage, setRecomputeMessage] = useState('');
 
-  const language = profile?.language || 'bn';
+  const language = locale || profile?.language || 'bn';
 
   const handleRecompute = async () => {
     if (!isAuthenticated) return;

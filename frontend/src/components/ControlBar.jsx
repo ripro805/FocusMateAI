@@ -12,7 +12,9 @@
  */
 
 import React from 'react';
+import { Smartphone } from 'lucide-react';
 import SubjectPicker from './SubjectPicker.jsx';
+import { useI18n } from '../i18n/I18nContext.jsx';
 
 export function ControlBar({
   isActive,
@@ -36,6 +38,8 @@ export function ControlBar({
   onSelectPhoneAllowedMode = null,
 }) {
   const [showPhoneMenu, setShowPhoneMenu] = React.useState(false);
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   return (
     <div className="w-full cyber-glass rounded-2xl p-4 border border-cyan-500/25 flex flex-wrap items-center justify-between gap-4 shadow-xl shadow-cyan-950/30">
       {/* Left Action: Start / Stop Big Button + Subject Picker + Reset */}
@@ -48,7 +52,7 @@ export function ControlBar({
             <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
             </svg>
-            <span>Start Session</span>
+            <span>{isBn ? 'সেশন শুরু করুন' : 'Start Session'}</span>
           </button>
         ) : (
           <button
@@ -59,7 +63,7 @@ export function ControlBar({
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
             </svg>
-            <span>End Session</span>
+            <span>{isBn ? 'সেশন শেষ করুন' : 'End Session'}</span>
           </button>
         )}
 
@@ -73,7 +77,7 @@ export function ControlBar({
         {/* Reset stats button */}
         <button
           onClick={onReset}
-          title="Reset current session statistics"
+          title={isBn ? 'বর্তমান সেশনের পরিসংখ্যান রিসেট করুন' : 'Reset current session statistics'}
           className="p-3 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 hover:border-slate-600 text-slate-300 hover:text-white transition-all duration-200"
         >
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -86,10 +90,10 @@ export function ControlBar({
           <button
             onClick={onOpenCalibration}
             className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-cyan-500/10 border border-cyan-400/40 text-cyan-300 hover:bg-cyan-500/20 text-xs font-mono transition"
-            title="Calibrate your baseline for higher detection accuracy"
+            title={isBn ? 'নির্ভুল ফলাফলের জন্য ক্যালিব্রেট করুন' : 'Calibrate your baseline for higher detection accuracy'}
           >
             <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span>Calibrate for better accuracy ✨</span>
+            <span>{isBn ? 'আরও নির্ভুলতার জন্য ক্যালিব্রেট করুন ✨' : 'Calibrate for better accuracy ✨'}</span>
           </button>
         )}
       </div>
@@ -109,7 +113,7 @@ export function ControlBar({
           <svg className="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
           </svg>
-          <span className="hidden sm:inline">Reading Mode:</span>
+          <span className="hidden sm:inline">{isBn ? 'রিডিং মোড:' : 'Reading Mode:'}</span>
           <span className="uppercase font-bold text-cyan-400">
             {readingMode === 'auto' ? (isReadingActive ? 'AUTO (ACTIVE)' : 'AUTO') : readingMode}
           </span>
@@ -126,8 +130,8 @@ export function ControlBar({
           title="Toggle Privacy Mode (Hides video feed, preserves 100% on-device detection)"
         >
           <div className={`w-2 h-2 rounded-full ${privacyMode ? 'bg-violet-400 animate-pulse' : 'bg-slate-500'}`} />
-          <span className="hidden sm:inline">Privacy:</span>
-          <span>{privacyMode ? 'ON' : 'OFF'}</span>
+          <span className="hidden sm:inline">{isBn ? 'প্রাইভেসি:' : 'Privacy:'}</span>
+          <span>{privacyMode ? (isBn ? 'চালু' : 'ON') : (isBn ? 'বন্ধ' : 'OFF')}</span>
         </button>
 
         {/* Phone Detection Quick Menu */}
@@ -140,15 +144,21 @@ export function ControlBar({
                   ? 'bg-amber-950/70 border-amber-500 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
                   : 'bg-navy-900/60 border-slate-700 hover:border-slate-600 text-slate-400'
               }`}
-              title="Phone Detection and Allowed Mode Menu"
+              title={isBn ? 'ফোন ডিটেকশন ও অনুমোদন মেনু' : 'Phone Detection and Allowed Mode Menu'}
             >
-              <span>📱</span>
-              <span className="hidden sm:inline">Phone:</span>
-              <span className="font-bold">{phoneEnabled ? (phoneAllowedMode !== 'off' ? `ALLOWED` : 'ON') : 'OFF'}</span>
+              <Smartphone className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{isBn ? 'ফোন:' : 'Phone:'}</span>
+              <span className="font-bold">
+                {phoneEnabled
+                  ? phoneAllowedMode !== 'off'
+                    ? isBn ? 'অনুমোদিত' : 'ALLOWED'
+                    : isBn ? 'চালু' : 'ON'
+                  : isBn ? 'বন্ধ' : 'OFF'}
+              </span>
             </button>
 
             {showPhoneMenu && (
-              <div className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-slate-900 border border-amber-500/30 shadow-2xl p-2 z-50 text-xs font-mono space-y-1">
+              <div className="absolute right-0 top-full mt-2 w-52 rounded-xl bg-slate-900 border border-amber-500/30 shadow-2xl p-2 z-50 text-xs font-mono space-y-1">
                 <button
                   onClick={() => {
                     onTogglePhone(!phoneEnabled);
@@ -156,19 +166,21 @@ export function ControlBar({
                   }}
                   className="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-800 text-white flex justify-between items-center"
                 >
-                  <span>Phone Detection</span>
+                  <span>{isBn ? 'ফোন ডিটেকশন' : 'Phone Detection'}</span>
                   <span className={phoneEnabled ? 'text-amber-400 font-bold' : 'text-slate-500'}>
-                    {phoneEnabled ? 'ON' : 'OFF'}
+                    {phoneEnabled ? (isBn ? 'চালু' : 'ON') : (isBn ? 'বন্ধ' : 'OFF')}
                   </span>
                 </button>
                 {phoneEnabled && onSelectPhoneAllowedMode && (
                   <div className="border-t border-slate-800 pt-1 mt-1 space-y-0.5">
-                    <span className="text-[10px] text-slate-400 px-2 block">Phone Allowed Mode:</span>
+                    <span className="text-[10px] text-slate-400 px-2 block">
+                      {isBn ? 'ফোন অনুমোদিত মোড:' : 'Phone Allowed Mode:'}
+                    </span>
                     {[
-                      { key: 'off', label: 'Off (Detect Distraction)' },
-                      { key: '5min', label: 'Allow 5 mins' },
-                      { key: '15min', label: 'Allow 15 mins' },
-                      { key: 'until_end', label: 'Allow Until End' },
+                      { key: 'off', label: isBn ? 'বন্ধ (ডিস্ট্র্যাকশন ধরবে)' : 'Off (Detect Distraction)' },
+                      { key: '5min', label: isBn ? '৫ মিনিট অনুমোদন' : 'Allow 5 mins' },
+                      { key: '15min', label: isBn ? '১৫ মিনিট অনুমোদন' : 'Allow 15 mins' },
+                      { key: 'until_end', label: isBn ? 'সেশন শেষ পর্যন্ত' : 'Allow Until End' },
                     ].map((opt) => (
                       <button
                         key={opt.key}

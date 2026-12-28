@@ -9,6 +9,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useSync } from '../context/SyncContext.jsx';
+import { useI18n } from '../i18n/I18nContext.jsx';
 import * as analyticsApi from '../api/analytics.js';
 import * as pureAnalytics from '../lib/analytics/index.js';
 import { HIGHLIGHT_TEMPLATES } from '../i18n/insights.js';
@@ -74,6 +75,7 @@ export default function WeeklyReportPage() {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
   const { getGuestSessions } = useSync();
+  const { locale } = useI18n();
 
   const currentWeekParam = searchParams.get('week') || getCurrentIsoWeek();
 
@@ -83,7 +85,7 @@ export default function WeeklyReportPage() {
 
   const tz = user?.profile?.timezone || pureAnalytics.getDefaultTimezone();
   const dailyGoalMinutes = user?.profile?.daily_goal_minutes || 120;
-  const lang = user?.profile?.language || 'bn';
+  const lang = locale || user?.profile?.language || 'bn';
 
   useEffect(() => {
     let isCancelled = false;

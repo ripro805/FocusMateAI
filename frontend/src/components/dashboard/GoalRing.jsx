@@ -3,11 +3,14 @@
  * Radial progress gauge showing today's study progress toward the daily target.
  */
 import React from 'react';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function GoalRing({
   todaySeconds = 0,
   dailyGoalMinutes = 120,
 }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const todayMinutes = Math.round(todaySeconds / 60);
   const percent = dailyGoalMinutes > 0 ? Math.min(100, Math.round((todayMinutes / dailyGoalMinutes) * 100)) : 0;
   const isGoalHit = percent >= 100;
@@ -46,25 +49,28 @@ export default function GoalRing({
         </svg>
         <div className="absolute flex flex-col items-center justify-center text-center">
           <span className="font-heading font-black text-lg text-white">{percent}%</span>
-          <span className="text-[9px] font-mono uppercase text-slate-400">লক্ষ্য</span>
+          <span className="text-[9px] font-mono uppercase text-slate-400">{isBn ? 'লক্ষ্য' : 'GOAL'}</span>
         </div>
       </div>
 
       <div className="flex-1">
         <div className="text-xs font-mono text-slate-400 uppercase tracking-wider">
-          আজকের পড়ার লক্ষ্য (Today's Goal)
+          {isBn ? 'আজকের পড়ার লক্ষ্য' : "Today's Goal"}
         </div>
         <div className="text-xl font-bold text-white mt-1">
-          {todayMinutes} <span className="text-xs font-normal text-slate-400">/ {dailyGoalMinutes} মিনিট</span>
+          {todayMinutes} <span className="text-xs font-normal text-slate-400">/ {dailyGoalMinutes} {isBn ? 'মিনিট' : 'min'}</span>
         </div>
         <div className="mt-1 text-xs">
           {isGoalHit ? (
             <span className="text-emerald-400 font-semibold flex items-center gap-1">
-              <span>🎉</span> লক্ষ্য পূরণ হয়েছে!
+              <span>🎉</span> {isBn ? 'লক্ষ্য পূরণ হয়েছে!' : 'Daily goal achieved!'}
             </span>
           ) : (
             <span className="text-slate-400">
-              বাকি আছে: <strong className="text-cyan-300">{Math.max(0, dailyGoalMinutes - todayMinutes)} মিনিট</strong>
+              {isBn ? 'বাকি আছে:' : 'Remaining:'}{' '}
+              <strong className="text-cyan-300">
+                {Math.max(0, dailyGoalMinutes - todayMinutes)} {isBn ? 'মিনিট' : 'min'}
+              </strong>
             </span>
           )}
         </div>

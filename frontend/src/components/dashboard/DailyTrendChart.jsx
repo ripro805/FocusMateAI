@@ -13,6 +13,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from 'recharts';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 function formatDateLabel(dateStr) {
   if (!dateStr) return '';
@@ -21,7 +22,7 @@ function formatDateLabel(dateStr) {
   return `${parts[2]}/${parts[1]}`;
 }
 
-function CustomTooltip({ active, payload, label }) {
+function CustomTooltip({ active, payload, label, isBn }) {
   if (!active || !payload || payload.length === 0) return null;
 
   const data = payload[0].payload;
@@ -37,13 +38,13 @@ function CustomTooltip({ active, payload, label }) {
       </div>
       <div className="flex items-center justify-between gap-4 text-slate-300">
         <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-cyan-400" /> পড়ার সময়:
+          <span className="w-2 h-2 rounded-full bg-cyan-400" /> {isBn ? 'পড়ার সময়:' : 'Study time:'}
         </span>
         <strong className="text-white">{timeFormatted}</strong>
       </div>
       <div className="flex items-center justify-between gap-4 text-slate-300">
         <span className="flex items-center gap-1.5">
-          <span className="w-2 h-2 rounded-full bg-emerald-400" /> ফোকাস স্কোর:
+          <span className="w-2 h-2 rounded-full bg-emerald-400" /> {isBn ? 'ফোকাস স্কোর:' : 'Focus score:'}
         </span>
         <strong className="text-emerald-400">
           {data.focus_score !== null ? `${data.focus_score}%` : 'N/A'}
@@ -51,7 +52,7 @@ function CustomTooltip({ active, payload, label }) {
       </div>
       {data.sessions_count > 0 && (
         <div className="text-[11px] text-slate-400 pt-0.5">
-          সেশন: {data.sessions_count} টি
+          {isBn ? `সেশন: ${data.sessions_count} টি` : `Sessions: ${data.sessions_count}`}
         </div>
       )}
     </div>
@@ -59,10 +60,12 @@ function CustomTooltip({ active, payload, label }) {
 }
 
 export default function DailyTrendChart({ dailyData = [] }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   if (!dailyData || dailyData.length === 0) {
     return (
       <div className="w-full h-64 flex items-center justify-center text-xs text-slate-500 font-mono">
-        কোনো দৈনিক ডাটা নেই (No daily data)
+        {isBn ? 'কোনো দৈনিক ডাটা নেই' : 'No daily data'}
       </div>
     );
   }
@@ -109,7 +112,7 @@ export default function DailyTrendChart({ dailyData = [] }) {
             axisLine={{ stroke: '#334155' }}
             unit="%"
           />
-          <Tooltip content={<CustomTooltip />} />
+          <Tooltip content={<CustomTooltip isBn={isBn} />} />
           <Bar
             yAxisId="left"
             dataKey="studyMinutes"

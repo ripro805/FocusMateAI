@@ -28,6 +28,13 @@
   "nav": {
     "brand": "ফোকাসমেট এআই",
     "live": "লাইভ স্টাডি",
+    "dashboard": "ড্যাশবোর্ড",
+    "achievements": "অর্জন ও স্তর",
+    "report": "সাপ্তাহিক রিপোর্ট",
+    "tasks": "টাস্ক প্ল্যানার",
+    "schedule": "শিডিউল",
+    "sounds": "সাউন্ডস",
+    "playing": "চলছে",
     "analytics": "বিশ্লেষণ",
     "pomodoro": "পোমোডোরো",
     "gamification": "গ্যামিফিকেশন",

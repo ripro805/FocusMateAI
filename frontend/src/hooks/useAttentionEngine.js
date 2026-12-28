@@ -128,10 +128,12 @@ export function useAttentionEngine({
     }
   }, [engineState]);
 
+  const lastAttentionStateRef = useRef('focused');
+
   /**
-   * Draw Face Mesh skeleton on the canvas.
+   * Draw futuristic biometric Face Mesh HUD on the canvas.
    */
-  const drawFaceMesh = useCallback((ctx, landmarks, width, height, isPrivacy) => {
+  const drawFaceMesh = useCallback((ctx, landmarks, width, height, isPrivacy, attentionState = 'focused', timestamp = 0) => {
     ctx.clearRect(0, 0, width, height);
 
     if (isPrivacy) {
@@ -184,42 +186,212 @@ export function useAttentionEngine({
 
     ctx.save();
 
-    // 1. Face Oval
-    drawPolyline(MESH_FACE_OVAL, isPrivacy ? 'rgba(34, 211, 238, 0.7)' : 'rgba(34, 211, 238, 0.35)', isPrivacy ? 1.5 : 1.2, true);
+    // State-aware color palette
+    const isDrowsy = attentionState === 'drowsy';
+    const isDistracted = attentionState === 'distracted';
+    const primaryHex = isDrowsy ? '#fb7185' : isDistracted ? '#fbbf24' : '#22d3ee';
+    const primaryRgba = isDrowsy
+      ? (a) => `rgba(251, 113, 133, ${a})`
+      : isDistracted
+        ? (a) => `rgba(251, 191, 36, ${a})`
+        : (a) => `rgba(34, 211, 238, ${a})`;
+    const eyeRgba = isDrowsy
+      ? (a) => `rgba(244, 63, 94, ${a})`
+      : isDistracted
+        ? (a) => `rgba(245, 158, 11, ${a})`
+        : (a) => `rgba(52, 211, 153, ${a})`;
+    const eyeHex = isDrowsy ? '#f43f5e' : isDistracted ? '#f59e0b' : '#34d399';
+    const browRgba = isDrowsy
+      ? 'rgba(244, 63, 94, 0.85)'
+      : isDistracted
+        ? 'rgba(251, 146, 60, 0.85)'
+        : 'rgba(167, 139, 250, 0.85)';
 
-    // 2. Eyes
-    drawPolyline(MESH_LEFT_EYE, 'rgba(52, 211, 153, 0.9)', 1.5, true);
-    drawPolyline(MESH_RIGHT_EYE, 'rgba(52, 211, 153, 0.9)', 1.5, true);
-
-    // 3. Eyebrows
-    drawPolyline(MESH_LEFT_EYEBROW, 'rgba(139, 92, 246, 0.85)', 1.5);
-    drawPolyline(MESH_RIGHT_EYEBROW, 'rgba(139, 92, 246, 0.85)', 1.5);
-
-    // 4. Lips Outer
-    drawPolyline(MESH_LIPS_OUTER, 'rgba(34, 211, 238, 0.55)', 1.2, true);
-
-    // 5. Iris Centers (Gaze tracking nodes)
-    const rightIris = landmarks[IRIS_RIGHT_CENTER];
-    const leftIris = landmarks[IRIS_LEFT_CENTER];
-    if (rightIris && leftIris) {
-      ctx.fillStyle = '#34d399';
-      ctx.shadowBlur = 6;
-      ctx.shadowColor = '#34d399';
-      ctx.beginPath();
-      ctx.arc(rightIris.x * width, rightIris.y * height, 3, 0, Math.PI * 2);
-      ctx.arc(leftIris.x * width, leftIris.y * height, 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
+    // Compute facial bounding box in pixel coordinates
+    let minX = width;
+    let minY = height;
+    let maxX = 0;
+    let maxY = 0;
+    for (let i = 0; i < landmarks.length; i++) {
+      const lx = landmarks[i].x * width;
+      const ly = landmarks[i].y * height;
+      if (lx < minX) minX = lx;
+      if (lx > maxX) maxX = lx;
+      if (ly < minY) minY = ly;
+      if (ly > maxY) maxY = ly;
     }
 
-    // 6. Key points glowing dots
-    const keyPoints = [1, 4, 33, 133, 263, 362, 168];
-    ctx.fillStyle = '#22d3ee';
+    const faceW = Math.max(1, maxX - minX);
+    const faceH = Math.max(1, maxY - minY);
+    const padX = faceW * 0.14;
+    const padY = faceH * 0.12;
+    const bx = Math.max(4, minX - padX);
+    const by = Math.max(4, minY - padY);
+    const bw = Math.min(width - bx - 4, faceW + padX * 2);
+    const bh = Math.min(height - by - 4, faceH + padY * 2);
+
+    // 0A. Subtle biometric bounding frame + glowing corner brackets
+    const bracketLen = Math.max(12, Math.min(24, Math.min(bw, bh) * 0.16));
+    ctx.strokeStyle = primaryRgba(isPrivacy ? 0.16 : 0.12);
+    ctx.lineWidth = 1;
+    ctx.strokeRect(bx, by, bw, bh);
+
+    // Animated biometric scanline inside face box
+    const rawPhase = ((timestamp || performance.now()) * 0.0007) % 2;
+    const scanNorm = rawPhase <= 1 ? rawPhase : 2 - rawPhase;
+    const scanY = by + scanNorm * bh;
+    const scanGrad = ctx.createLinearGradient(bx, scanY - 14, bx, scanY + 14);
+    scanGrad.addColorStop(0, primaryRgba(0));
+    scanGrad.addColorStop(0.5, primaryRgba(isPrivacy ? 0.24 : 0.16));
+    scanGrad.addColorStop(1, primaryRgba(0));
+    ctx.fillStyle = scanGrad;
+    ctx.fillRect(bx, Math.max(by, scanY - 14), bw, Math.min(28, by + bh - Math.max(by, scanY - 14)));
+
+    ctx.strokeStyle = primaryRgba(isPrivacy ? 0.85 : 0.72);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(bx + 2, scanY);
+    ctx.lineTo(bx + bw - 2, scanY);
+    ctx.stroke();
+
+    // Glowing L-shaped corner target brackets
+    ctx.save();
+    ctx.strokeStyle = primaryHex;
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = 'round';
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = primaryHex;
+    ctx.beginPath();
+    // Top-left
+    ctx.moveTo(bx, by + bracketLen);
+    ctx.lineTo(bx, by);
+    ctx.lineTo(bx + bracketLen, by);
+    // Top-right
+    ctx.moveTo(bx + bw - bracketLen, by);
+    ctx.lineTo(bx + bw, by);
+    ctx.lineTo(bx + bw, by + bracketLen);
+    // Bottom-right
+    ctx.moveTo(bx + bw, by + bh - bracketLen);
+    ctx.lineTo(bx + bw, by + bh);
+    ctx.lineTo(bx + bw - bracketLen, by + bh);
+    // Bottom-left
+    ctx.moveTo(bx + bracketLen, by + bh);
+    ctx.lineTo(bx, by + bh);
+    ctx.lineTo(bx, by + bh - bracketLen);
+    ctx.stroke();
+
+    // Mid-edge reticle ticks
+    ctx.lineWidth = 1.2;
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = primaryRgba(0.55);
+    const midX = bx + bw / 2;
+    const midY = by + bh / 2;
+    ctx.beginPath();
+    ctx.moveTo(midX, by - 4);
+    ctx.lineTo(midX, by + 4);
+    ctx.moveTo(midX, by + bh - 4);
+    ctx.lineTo(midX, by + bh + 4);
+    ctx.moveTo(bx - 4, midY);
+    ctx.lineTo(bx + 4, midY);
+    ctx.moveTo(bx + bw - 4, midY);
+    ctx.lineTo(bx + bw + 4, midY);
+    ctx.stroke();
+    ctx.restore();
+
+    // 0B. Triangulated facial structure wireframe struts
+    const wireframeStruts = [
+      [10, 168, 6, 197, 195, 5, 4, 1, 152], // Vertical facial centerline + nose bridge
+      [234, 168, 454],                      // Upper cheekbone truss
+      [234, 4, 454],                        // Mid-face nasal truss
+      [10, 33, 234],                        // Left temple truss
+      [10, 263, 454],                       // Right temple truss
+      [234, 61, 152],                       // Left jawline truss
+      [454, 291, 152],                      // Right jawline truss
+      [33, 1, 263],                         // Eye-to-nose triangulation
+    ];
+    for (const strut of wireframeStruts) {
+      drawPolyline(strut, primaryRgba(isPrivacy ? 0.34 : 0.24), 0.9, false);
+    }
+
+    // 1. Face Oval (subtle dual-stroke contour)
+    drawPolyline(MESH_FACE_OVAL, primaryRgba(isPrivacy ? 0.78 : 0.45), isPrivacy ? 1.6 : 1.3, true);
+
+    // 2. Eyes
+    drawPolyline(MESH_LEFT_EYE, eyeRgba(0.95), 1.6, true);
+    drawPolyline(MESH_RIGHT_EYE, eyeRgba(0.95), 1.6, true);
+
+    // 3. Eyebrows
+    drawPolyline(MESH_LEFT_EYEBROW, browRgba, 1.6);
+    drawPolyline(MESH_RIGHT_EYEBROW, browRgba, 1.6);
+
+    // 4. Lips Outer
+    drawPolyline(MESH_LIPS_OUTER, primaryRgba(0.62), 1.25, true);
+
+    // 5. Iris Lock-On Reticles (Gaze tracking nodes)
+    const rightIris = landmarks[IRIS_RIGHT_CENTER];
+    const leftIris = landmarks[IRIS_LEFT_CENTER];
+    const drawIrisReticle = (pt) => {
+      const ix = pt.x * width;
+      const iy = pt.y * height;
+
+      // Outer targeting ring
+      ctx.save();
+      ctx.strokeStyle = eyeRgba(0.65);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(ix, iy, 7.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Micro crosshair ticks
+      ctx.beginPath();
+      ctx.moveTo(ix - 10, iy);
+      ctx.lineTo(ix - 5, iy);
+      ctx.moveTo(ix + 5, iy);
+      ctx.lineTo(ix + 10, iy);
+      ctx.moveTo(ix, iy - 10);
+      ctx.lineTo(ix, iy - 5);
+      ctx.moveTo(ix, iy + 5);
+      ctx.lineTo(ix, iy + 10);
+      ctx.stroke();
+
+      // Glowing iris core
+      ctx.fillStyle = eyeHex;
+      ctx.shadowBlur = 8;
+      ctx.shadowColor = eyeHex;
+      ctx.beginPath();
+      ctx.arc(ix, iy, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(ix, iy, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+    if (rightIris) drawIrisReticle(rightIris);
+    if (leftIris) drawIrisReticle(leftIris);
+
+    // 6. Structural vertex glowing anchor nodes
+    const keyPoints = [1, 4, 10, 33, 133, 152, 168, 234, 263, 362, 454, 61, 291];
     for (const idx of keyPoints) {
       const pt = landmarks[idx];
       if (pt) {
+        const px = pt.x * width;
+        const py = pt.y * height;
+        ctx.fillStyle = primaryRgba(0.32);
         ctx.beginPath();
-        ctx.arc(pt.x * width, pt.y * height, isPrivacy ? 2.5 : 1.8, 0, Math.PI * 2);
+        ctx.arc(px, py, isPrivacy ? 3.8 : 3.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = primaryHex;
+        ctx.beginPath();
+        ctx.arc(px, py, isPrivacy ? 2 : 1.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.beginPath();
+        ctx.arc(px, py, 0.75, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -272,7 +444,7 @@ export function useAttentionEngine({
         if (canvas) {
           const ctx = canvas.getContext('2d');
           if (ctx) {
-            drawFaceMesh(ctx, landmarks, w, h, privacyMode);
+            drawFaceMesh(ctx, landmarks, w, h, privacyMode, lastAttentionStateRef.current, timestamp);
           }
         }
 
@@ -310,9 +482,20 @@ export function useAttentionEngine({
 
     // Update Attention Engine
     const snapshot = engineRef.current.update(
-      { ear, yaw, pitch, mar, landmarks, faceFound, phone: phoneRef.current, web: webRef.current },
+      {
+        ear,
+        yaw,
+        pitch,
+        mar,
+        landmarks,
+        faceFound,
+        phone: phoneRef.current,
+        web: webRef.current,
+        bookDetected: phoneRef.current?.bookDetected ?? null,
+      },
       timestamp
     );
+    lastAttentionStateRef.current = snapshot.state;
 
     // Feed frame to calibration wizard if active
     if (onFrameData) {

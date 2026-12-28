@@ -83,7 +83,7 @@ export class PhoneDetector {
       runningMode: 'VIDEO',
       scoreThreshold: SCORE_THRESHOLD,
       maxResults: MAX_RESULTS,
-      categoryAllowlist: ['cell phone'],
+      categoryAllowlist: ['cell phone', 'book'],
     });
     this._useFallback = true;
   }

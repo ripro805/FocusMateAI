@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useStudentProfiles } from '../../context/ProfileContext';
+import { useI18n } from '../../i18n/I18nContext';
 import { getStudentProfileSummary } from '../../api/profiles';
 
 const AVATAR_OPTIONS = ['🎓', '🦊', '🚀', '🌟', '🦉', '🧠', '📚', '🎨'];
@@ -8,8 +9,22 @@ const AVATAR_OPTIONS = ['🎓', '🦊', '🚀', '🌟', '🦉', '🧠', '📚', 
 export default function ProfileSwitcher() {
   const { isAuthenticated, user } = useAuth();
   const { profiles, activeProfile, switchProfile, addProfile, editProfile, removeProfile } = useStudentProfiles();
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
 
   const [isOpen, setIsOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOutside = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [isOpen]);
   const [showManageModal, setShowManageModal] = useState(false);
   const [editingProfile, setEditingProfile] = useState(null);
 
@@ -101,12 +116,12 @@ export default function ProfileSwitcher() {
   }
 
   return (
-    <div className="relative inline-block text-left">
+    <div ref={dropdownRef} className="relative inline-block text-left">
       <button
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900/80 border border-slate-700 hover:border-cyan-400/50 text-xs font-medium text-slate-200 transition"
-        title="Switch Student Profile"
+        title={isBn ? 'স্টুডেন্ট প্রোফাইল পরিবর্তন করুন' : 'Switch Student Profile'}
       >
         <span>{activeProfile.avatar || '🎓'}</span>
         <span className="max-w-[90px] truncate hidden sm:inline">{activeProfile.display_name}</span>
@@ -116,7 +131,7 @@ export default function ProfileSwitcher() {
       {isOpen && (
         <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-700 bg-slate-950 p-2 shadow-2xl z-50 space-y-1">
           <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-slate-400">
-            Student Profiles ({profiles.length})
+            {isBn ? `স্টুডেন্ট প্রোফাইল (${profiles.length})` : `Student Profiles (${profiles.length})`}
           </div>
           {profiles.map((p) => {
             const isActive = p.id === activeProfile.id;
@@ -168,7 +183,7 @@ export default function ProfileSwitcher() {
               onClick={openCreate}
               className="w-full text-left px-2.5 py-1.5 rounded-xl text-xs text-cyan-300 hover:bg-slate-900 font-semibold"
             >
-              + Add Student Profile
+              {isBn ? '+ নতুন স্টুডেন্ট প্রোফাইল' : '+ Add Student Profile'}
             </button>
           </div>
         </div>

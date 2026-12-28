@@ -64,8 +64,12 @@ export function SettingsPanel({
                   </svg>
                 </div>
                 <div>
-                  <h3 className="font-heading font-bold text-lg text-white">System Settings</h3>
-                  <p className="text-[11px] font-mono text-cyan-400">MODULE 2 ENGINE CONFIG</p>
+                  <h3 className="font-heading font-bold text-lg text-white">
+                    {settings.language === 'en' ? 'Settings' : 'সেটিংস'}
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    {settings.language === 'en' ? 'Focus, audio, theme & language' : 'ফোকাস, সাউন্ড, থিম ও ভাষা'}
+                  </p>
                 </div>
               </div>
 

@@ -4,7 +4,7 @@ export const MODEL_VERSION = 'efficientdet-lite0-v1';
 export const MODEL_INPUT_SIZE = 320; // px
 export const CATEGORY_NAME = 'cell phone';
 export const SCORE_THRESHOLD = 0.30;
-export const MAX_RESULTS = 3;
+export const MAX_RESULTS = 5;
 
 export const TARGET_CADENCE_HZ = 3;
 export const LOW_POWER_CADENCE_HZ = 1;
@@ -23,15 +23,15 @@ export const VISIBLE_K = 2; export const VISIBLE_M = 3; // K-of-M for visible hy
 export const DISAPPEAR_SECONDS = 2.0;
 
 // Usage/state constants
-export const IN_USE_SECONDS = 4;    // phone must be in-use state for 4s before firing
+export const IN_USE_SECONDS = 2;    // phone must be in-use state for 2s before firing
 export const OUT_SECONDS = 3;       // return to idle/none after 3s without in-use signal
 export const IDLE_TIP_AFTER_MIN = 10; // show idle-on-desk tip after 10 min
 export const EMA_ALPHA = 0.4;
 
 // In-use trigger thresholds
-export const IN_USE_CONF_THRESHOLD = 0.60; // EMA confidence for in-use
+export const IN_USE_CONF_THRESHOLD = 0.58; // EMA confidence for in-use
 export const IN_USE_BOX_MOTION_PX = 15;    // box centroid movement px per second
-export const IN_USE_BOX_AREA_FRACTION = 0.04; // box occupies >4% of frame area
+export const IN_USE_BOX_AREA_FRACTION = 0.024; // box occupies >2.4% of frame area
 export const IN_USE_ASPECT_MIN = 0.4; // phone portrait/landscape aspect extremes
 export const IN_USE_ASPECT_MAX = 2.5;
 

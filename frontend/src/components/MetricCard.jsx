@@ -10,11 +10,14 @@ import { motion } from 'framer-motion';
 import { ATTENTION_STATES, EAR_THRESHOLD, YAW_LIMIT, PITCH_LIMIT } from '../lib/constants';
 import { FatigueMeter } from './FatigueMeter';
 import { GazeIndicator } from './GazeIndicator';
+import { useI18n } from '../i18n/I18nContext';
 
 /**
  * Animated SVG Circular Progress Gauge for Focus Score.
  */
 export function CircularGauge({ value = 100, size = 110, strokeWidth = 8 }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const clampedValue = Math.max(0, Math.min(100, Math.round(value)));
@@ -56,7 +59,9 @@ export function CircularGauge({ value = 100, size = 110, strokeWidth = 8 }) {
         <span className="font-heading text-2xl font-bold tracking-tight text-white drop-shadow">
           {clampedValue}%
         </span>
-        <span className="text-[10px] font-mono tracking-wider text-slate-400 uppercase">Focus</span>
+        <span className="text-[10px] font-mono tracking-wider text-slate-400 uppercase">
+          {isBn ? 'ফোকাস' : 'Focus'}
+        </span>
       </div>
     </div>
   );
@@ -66,6 +71,8 @@ export function CircularGauge({ value = 100, size = 110, strokeWidth = 8 }) {
  * 60-Second Rolling Attention Timeline Bar.
  */
 export function StateTimelineBar({ timeline = [] }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const stateColorMap = {
     [ATTENTION_STATES.IDLE]: 'bg-slate-700/40',
     [ATTENTION_STATES.FOCUSED]: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]',
@@ -78,17 +85,17 @@ export function StateTimelineBar({ timeline = [] }) {
       <div className="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1.5">
         <span className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-          SESSION TIMELINE (LAST 60s)
+          {isBn ? 'সেশন টাইমলাইন (শেষ ৬০ সে.)' : 'SESSION TIMELINE (LAST 60s)'}
         </span>
         <div className="flex items-center gap-3 text-[10px]">
           <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-sm bg-emerald-400" /> Focused
+            <span className="w-2 h-2 rounded-sm bg-emerald-400" /> {isBn ? 'মনোযোগী' : 'Focused'}
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-sm bg-amber-400" /> Distracted
+            <span className="w-2 h-2 rounded-sm bg-amber-400" /> {isBn ? 'অন্যমনস্ক' : 'Distracted'}
           </span>
           <span className="flex items-center gap-1">
-            <span className="w-2 h-2 rounded-sm bg-rose-500" /> Drowsy
+            <span className="w-2 h-2 rounded-sm bg-rose-500" /> {isBn ? 'তন্দ্রাচ্ছন্ন' : 'Drowsy'}
           </span>
         </div>
       </div>
@@ -166,6 +173,8 @@ export function MetricsGrid({
   gaze = null,
   isReadingMode = false,
 }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const isEyeClosed = smoothedEAR < earThreshold;
   const isYawExceeded = Math.abs(smoothedYaw) > YAW_LIMIT;
   const isPitchExceeded = Math.abs(smoothedPitch) > PITCH_LIMIT;
@@ -176,7 +185,7 @@ export function MetricsGrid({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         {/* 1. Focus Score Gauge */}
         <MetricCard
-          title="Focus Score"
+          title={isBn ? 'ফোকাস স্কোর' : 'Focus Score'}
           icon={
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
@@ -190,7 +199,7 @@ export function MetricsGrid({
 
         {/* 2. Focus Streak */}
         <MetricCard
-          title="Focus Streak"
+          title={isBn ? 'ফোকাস স্ট্রিক' : 'Focus Streak'}
           icon={
             <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
@@ -203,17 +212,18 @@ export function MetricsGrid({
               {formatDuration(focusStreak)}
             </div>
             <div className="text-[11px] font-mono text-slate-400 mt-1">
-              Best Streak: <span className="text-white font-medium">{formatDuration(bestFocusStreak)}</span>
+              {isBn ? 'সর্বোচ্চ:' : 'Best Streak:'}{' '}
+              <span className="text-white font-medium">{formatDuration(bestFocusStreak)}</span>
             </div>
             <div className="text-[10px] text-slate-400 mt-0.5">
-              Total: {formatDuration(totalActiveTime)}
+              {isBn ? 'মোট:' : 'Total:'} {formatDuration(totalActiveTime)}
             </div>
           </div>
         </MetricCard>
 
         {/* 3. Eye Aspect Ratio (EAR) */}
         <MetricCard
-          title="Eye Ratio (EAR)"
+          title={isBn ? 'চোখের অনুপাত (EAR)' : 'Eye Ratio (EAR)'}
           icon={
             <svg className="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -252,7 +262,7 @@ export function MetricsGrid({
 
         {/* 4. Yawn Counter Card */}
         <MetricCard
-          title="Yawn Counter"
+          title={isBn ? 'হাই কাউন্টার' : 'Yawn Counter'}
           icon={
             <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -264,14 +274,16 @@ export function MetricsGrid({
               <span className={`font-heading text-2xl font-bold ${yawnCount10m >= 3 ? 'text-rose-400' : yawnCount10m > 0 ? 'text-amber-400' : 'text-slate-200'}`}>
                 {yawnCount10m}
               </span>
-              <span className="text-[11px] font-mono text-slate-400">yawns / 10m</span>
+              <span className="text-[11px] font-mono text-slate-400">{isBn ? 'হাই / ১০ মি.' : 'yawns / 10m'}</span>
             </div>
             <div className="text-[11px] font-mono text-slate-400 mt-1">
               MAR: <span className="text-slate-200 font-bold">{mar.toFixed(2)}</span>
-              {isYawning && <span className="text-amber-400 ml-1.5 animate-pulse">● Open</span>}
+              {isYawning && <span className="text-amber-400 ml-1.5 animate-pulse">● {isBn ? 'খোলা' : 'Open'}</span>}
             </div>
             <div className="text-[10px] text-slate-400 mt-0.5">
-              {yawnCount10m >= 3 ? 'Fatigue escalation active' : 'Normal drowsiness level'}
+              {yawnCount10m >= 3
+                ? isBn ? 'ক্লান্তি সতর্কতা সক্রিয়' : 'Fatigue escalation active'
+                : isBn ? 'স্বাভাবিক অবস্থা' : 'Normal drowsiness level'}
             </div>
           </div>
         </MetricCard>
@@ -297,7 +309,7 @@ export function MetricsGrid({
 
         {/* Head Pose Card (Yaw & Pitch) */}
         <MetricCard
-          title="Head Orientation (Yaw & Pitch)"
+          title={isBn ? 'মাথার অবস্থান (Yaw ও Pitch)' : 'Head Orientation (Yaw & Pitch)'}
           icon={
             <svg className="w-4 h-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5" />

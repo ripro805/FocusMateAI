@@ -103,10 +103,11 @@ export class PhoneUsage {
       }
     }
 
-    // 5. Face overlap: if object overlaps face, it is likely face/hand/glasses, not phone in use
+    // 5. Face overlap: only disqualify if box covers most of the face (e.g., glasses/hand on face),
+    // allowing phones held near chin/lower face to still be detected as in-use
     if (faceBox) {
       const overlap = boxIou(box, faceBox);
-      if (overlap > 0.1) {
+      if (overlap > 0.45) {
         isDisqualified = true;
       }
     }

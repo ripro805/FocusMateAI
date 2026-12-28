@@ -28,6 +28,13 @@
   "nav": {
     "brand": "FocusMate AI",
     "live": "Live Study",
+    "dashboard": "Dashboard",
+    "achievements": "Achievements",
+    "report": "Report",
+    "tasks": "Tasks",
+    "schedule": "Schedule",
+    "sounds": "Sounds",
+    "playing": "Playing",
     "analytics": "Analytics",
     "pomodoro": "Pomodoro",
     "gamification": "Gamification",

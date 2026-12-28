@@ -16,7 +16,19 @@
 
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, NavLink, useLocation, useNavigate, Navigate } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
+import {
+  Video,
+  BarChart3,
+  CheckSquare,
+  CalendarDays,
+  BrainCircuit,
+  Trophy,
+  FileBarChart2,
+  Headphones,
+  Flame,
+  SlidersHorizontal,
+} from 'lucide-react';
 
 // Contexts & Auth/Sync
 import { useAuth } from './context/AuthContext';
@@ -60,7 +72,10 @@ import RewardsModal from './components/gamification/RewardsModal';
 // Module 7 AI Coach & Low-Power / i18n
 import { useLowPowerMode } from './hooks/useLowPowerMode';
 import { useCoachPredictions } from './hooks/useCoachPredictions';
-import { useT } from './i18n/I18nContext';
+import { useI18n, useT } from './i18n/I18nContext';
+import { FocusMateLogo } from './components/FocusMateLogo';
+import WelcomeAuthScreen from './components/WelcomeAuthScreen';
+import FocusWelcomeSplash from './components/FocusWelcomeSplash';
 
 // Module 15 Ambient Sounds Engine
 import { AmbientAudioProvider, useAmbientAudio } from './context/AmbientAudioContext';
@@ -99,6 +114,7 @@ const ContactPage = lazy(() => import('./pages/legal/ContactPage'));
 const OpenSourceCreditsPage = lazy(() => import('./pages/legal/OpenSourceCreditsPage'));
 const RefundPolicyPage = lazy(() => import('./pages/legal/RefundPolicyPage'));
 const PricingTermsPage = lazy(() => import('./pages/legal/PricingTermsPage'));
+const DpaPage = lazy(() => import('./pages/legal/DpaPage'));
 
 // Module 11 Billing & Payment Pages
 const PricingPage = lazy(() => import('./pages/PricingPage'));
@@ -144,8 +160,9 @@ function PageLoadingFallback() {
 function AppContent() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, isLoading: authLoading } = useAuth();
   const { saveCompletedSession } = useSync();
+  const { locale, setLocale } = useI18n();
   const t = useT();
   const lowPower = useLowPowerMode();
   const isParent = user?.profile?.role === 'parent';
@@ -295,6 +312,7 @@ function AppContent() {
       isAllowed: phoneDetection.isAllowed,
       isDetectorActive: Boolean(settings.phoneDetectionEnabled) && phoneDetection.isReady,
       tracks: phoneDetection.tracks,
+      bookDetected: phoneDetection.isReady ? phoneDetection.bookDetected : null,
     },
     web: {
       category: extension.currentCategory,
@@ -478,7 +496,18 @@ function AppContent() {
     const updated = { ...settings, [key]: val };
     setSettings(updated);
     saveSettings(updated);
+    if (key === 'language' && (val === 'bn' || val === 'en')) {
+      setLocale(val);
+    }
   };
+
+  useEffect(() => {
+    if (locale && settings.language !== locale) {
+      const updated = { ...settings, language: locale };
+      setSettings(updated);
+      saveSettings(updated);
+    }
+  }, [locale]);
 
   const handleResetDefaults = () => {
     const def = {
@@ -666,12 +695,22 @@ function AppContent() {
     return () => cancelAnimationFrame(animId);
   }, []);
 
+  if (isAppRoute && !authLoading && !isAuthenticated) {
+    return (
+      <>
+        <FocusWelcomeSplash />
+        <WelcomeAuthScreen onLanguageChange={(l) => handleUpdateSetting('language', l)} />
+      </>
+    );
+  }
+
   return (
     <div
       onClick={lowPower.isDimmed ? lowPower.wakeScreen : undefined}
       className={`relative min-h-screen text-slate-100 flex flex-col font-sans selection:bg-cyan-500/30 selection:text-cyan-200 pb-16 md:pb-0 ${lowPower.isLowPowerMode ? 'oled-mode' : ''
         } ${lowPower.isDimmed ? 'oled-dimmed' : ''}`}
     >
+      <FocusWelcomeSplash />
       {/* Background Atmosphere FX */}
       <BackgroundFX state={isCameraActive ? engineState.state : ATTENTION_STATES.IDLE} />
 
@@ -815,7 +854,7 @@ function AppContent() {
           });
           setIsShareOpen(true);
         }}
-        language={settings.language || 'bn'}
+        language={locale}
       />
 
       {/* Social Share Card Dialog */}
@@ -823,166 +862,100 @@ function AppContent() {
         isOpen={isShareOpen}
         onClose={() => setIsShareOpen(false)}
         initialData={shareData || {}}
-        language={settings.language || 'bn'}
+        language={locale}
       />
 
       {/* Top Header & Navigation - Only on App Cockpit Routes */}
       {isAppRoute && (
         <>
-          <header className="relative z-20 border-b border-cyan-500/15 bg-navy-950/60 backdrop-blur-xl sticky top-0 px-4 lg:px-8 py-3">
-            <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-              {/* Logo & Navigation Links */}
-              <div className="flex items-center gap-6">
-                <NavLink to="/" className="flex items-center gap-3 group" title="Return to Landing Page">
-                  <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-violet-500 to-emerald-400 p-[1.5px] shadow-[0_0_15px_rgba(34,211,238,0.4)] group-hover:scale-105 transition-transform">
-                    <div className="w-full h-full bg-[#070b18] rounded-[10px] flex items-center justify-center">
-                      <svg className="w-5 h-5 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                      </svg>
-                    </div>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h1 className="font-heading text-lg font-extrabold tracking-wider bg-gradient-to-r from-cyan-400 via-teal-300 to-violet-400 bg-clip-text text-transparent">
-                        FocusMate AI
-                      </h1>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-300">
-                        COCKPIT
-                      </span>
-                      {profile?.isCalibrated && (
-                        <span className="hidden sm:inline-block text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300">
-                          CALIBRATED
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-xs text-slate-400 hidden xl:block">
-                      Your AI study mate that keeps you awake and focused.
-                    </p>
-                  </div>
-                </NavLink>
+          <header className="relative z-20 border-b border-cyan-500/15 bg-navy-950/80 backdrop-blur-xl sticky top-0 px-3 lg:px-6 py-2">
+            <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2">
+              {/* Left: Logo */}
+              <NavLink to="/" className="group shrink-0" title={locale === 'bn' ? 'হোম পেজ' : 'Return to Home'}>
+                <FocusMateLogo size="sm" layoutId="focusmate-brand-logo" />
+              </NavLink>
 
-                {/* Desktop Navigation Links */}
-                <nav className="hidden md:flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+              {/* Center: Interactive Sliding-Pill Navigation */}
+              <nav className="hidden lg:flex items-center gap-0.5 bg-slate-900/85 p-1 rounded-xl border border-slate-800/90 overflow-x-auto">
+                {[
+                  { to: '/app', end: true, Icon: Video, label: t('nav.live') },
+                  { to: '/app/dashboard', Icon: BarChart3, label: t('nav.dashboard') },
+                  { to: '/app/tasks', Icon: CheckSquare, label: t('nav.tasks') },
+                  { to: '/app/schedule', Icon: CalendarDays, label: t('nav.schedule') },
+                  { to: '/app/coach', Icon: BrainCircuit, label: t('nav.coach') },
+                  { to: '/app/achievements', Icon: Trophy, label: t('nav.achievements') },
+                  { to: '/app/report', Icon: FileBarChart2, label: t('nav.report') },
+                ].map(({ to, end, Icon, label }) => (
                   <NavLink
-                    to="/app"
-                    end
+                    key={to}
+                    to={to}
+                    end={end}
                     className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
-                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                      `group relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors ${
+                        isActive ? 'text-slate-950 font-bold' : 'text-slate-400 hover:text-slate-100'
                       }`
                     }
                   >
-                    <span>🎥</span>
-                    <span>লাইভ স্টাডি</span>
+                    {({ isActive }) => (
+                      <>
+                        {isActive && (
+                          <motion.span
+                            layoutId="cockpit-active-tab"
+                            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                            className="absolute inset-0 rounded-lg bg-gradient-to-r from-cyan-400 to-blue-500 shadow-[0_0_14px_rgba(34,211,238,0.35)]"
+                          />
+                        )}
+                        <Icon className={`relative z-10 w-3.5 h-3.5 transition-transform duration-200 group-hover:scale-110 ${isActive ? 'text-slate-950 stroke-[2.4]' : 'text-cyan-400/80'}`} />
+                        <span className="relative z-10">{label}</span>
+                      </>
+                    )}
                   </NavLink>
+                ))}
+              </nav>
 
-                  <NavLink
-                    to="/app/dashboard"
-                    className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
-                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                      }`
-                    }
-                  >
-                    <span>📊</span>
-                    <span>ড্যাশবোর্ড</span>
-                  </NavLink>
-
-                  <NavLink
-                    to="/app/achievements"
-                    className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
-                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                      }`
-                    }
-                  >
-                    <span>🏆</span>
-                    <span>অর্জন ও স্তর</span>
-                  </NavLink>
-
-                  <NavLink
-                    to="/app/report"
-                    className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
-                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                      }`
-                    }
-                  >
-                    <span>📑</span>
-                    <span>সাপ্তাহিক রিপোর্ট</span>
-                  </NavLink>
-
-                  <NavLink
-                    to="/app/coach"
-                    className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
-                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                      }`
-                    }
-                  >
-                    <span>🧠</span>
-                    <span>{t('nav.coach')}</span>
-                  </NavLink>
-
-                  <NavLink
-                    to="/app/tasks"
-                    className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
-                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                      }`
-                    }
-                  >
-                    <span>📋</span>
-                    <span>টাস্ক প্ল্যানার</span>
-                  </NavLink>
-
-                  <NavLink
-                    to="/app/schedule"
-                    className={({ isActive }) =>
-                      `flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${isActive
-                        ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 shadow-[0_0_12px_rgba(34,211,238,0.4)]'
-                        : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                      }`
-                    }
-                  >
-                    <span>📅</span>
-                    <span>শিডিউল</span>
-                  </NavLink>
-                </nav>
-              </div>
-
-              {/* Right Badges & Controls */}
-              <div className="flex items-center gap-2.5 flex-wrap">
+              {/* Right: Sleek Single-Row Interactive Utilities */}
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => ambientAudio.setIsPanelOpen(true)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border transition ${
+                  className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border transition hover:scale-105 ${
                     ambientAudio.isPlaying
-                      ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300 shadow-[0_0_10px_rgba(34,211,238,0.25)]'
-                      : 'bg-slate-900/80 border-slate-700 text-slate-300 hover:border-cyan-500/40'
+                      ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.28)]'
+                      : 'bg-slate-900/80 border-slate-700/80 text-slate-300 hover:border-cyan-500/40'
                   }`}
-                  title="Ambient Sounds Engine"
+                  title={t('nav.sounds')}
                 >
-                  <span>🎧</span>
-                  <span className="hidden sm:inline">{ambientAudio.isPlaying ? 'Playing' : 'Sounds'}</span>
+                  <Headphones className="w-3.5 h-3.5 text-cyan-400 group-hover:scale-110 transition-transform" />
+                  {ambientAudio.isPlaying && (
+                    <span className="flex items-end gap-0.5 h-3" aria-hidden="true">
+                      <span className="w-0.5 bg-cyan-400 animate-pulse h-2" />
+                      <span className="w-0.5 bg-cyan-300 animate-pulse h-3" />
+                      <span className="w-0.5 bg-cyan-400 animate-pulse h-1.5" />
+                    </span>
+                  )}
                 </button>
 
-                <XPBar stats={gamification.stats} showStreak={settings.showStreakOnHeader !== false} />
+                <button
+                  type="button"
+                  onClick={() => handleUpdateSetting('language', locale === 'bn' ? 'en' : 'bn')}
+                  className="px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/80 hover:border-cyan-400 text-[11px] font-mono text-cyan-300 transition hover:scale-105"
+                  title="Switch Language (বাংলা / English)"
+                >
+                  {locale === 'bn' ? 'EN' : 'বাং'}
+                </button>
+
+                <NavLink
+                  to="/app/achievements"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900/80 border border-slate-700/80 hover:border-cyan-400/50 text-xs font-mono transition hover:scale-105"
+                  title={`${gamification.stats?.total_xp || 0} XP`}
+                >
+                  <span className="text-cyan-300 font-bold">Lv.{gamification.stats?.level || 1}</span>
+                  <span className="text-slate-600">·</span>
+                  <Flame className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="text-amber-300">{gamification.stats?.current_streak || 0}d</span>
+                </NavLink>
 
                 <ProfileSwitcher />
-
-                <SyncBadge
-                  onOpenAuth={() => {
-                    setAuthMode('login');
-                    setIsAuthOpen(true);
-                  }}
-                />
 
                 <AccountMenu
                   onOpenAuth={(m) => {
@@ -992,33 +965,19 @@ function AppContent() {
                   onOpenHistory={() => setIsHistoryOpen(true)}
                 />
 
-                <div
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border ${backendStatus.connected
-                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                    : 'bg-rose-500/10 border-rose-500/30 text-rose-300'
-                    }`}
-                  title={
-                    backendStatus.connected
-                      ? 'Backend health endpoint active at /api/health/'
-                      : `Backend offline (${backendStatus.error || 'Cannot reach http://localhost:8000'})`
-                  }
-                >
+                {!backendStatus.connected && (
                   <span
-                    className={`w-2 h-2 rounded-full ${backendStatus.connected ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'
-                      }`}
+                    className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"
+                    title={`Backend offline (${backendStatus.error || 'Cannot reach server'})`}
                   />
-                  <span className="hidden sm:inline">{backendStatus.connected ? 'Backend OK' : 'Offline'}</span>
-                </div>
+                )}
 
                 <button
                   onClick={() => setIsSettingsOpen(true)}
-                  className="p-1.5 rounded-lg bg-slate-900 border border-slate-700 hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition"
-                  title="System Settings"
+                  className="p-1.5 rounded-lg bg-slate-900/80 border border-slate-700/80 hover:border-cyan-400 text-slate-300 hover:text-cyan-300 transition group"
+                  title={t('nav.settings')}
                 >
-                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
+                  <SlidersHorizontal className="w-4 h-4 group-hover:rotate-90 transition-transform duration-300" />
                 </button>
               </div>
             </div>
@@ -1110,6 +1069,14 @@ function AppContent() {
           element={
             <Suspense fallback={<PageLoadingFallback />}>
               <PricingTermsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/dpa"
+          element={
+            <Suspense fallback={<PageLoadingFallback />}>
+              <DpaPage />
             </Suspense>
           }
         />
@@ -1379,77 +1346,44 @@ function AppContent() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
-      {/* Cyber Footer - Only on App Cockpit Routes */}
+      {/* Clean Footer - Only on App Cockpit Routes */}
       {isAppRoute && (
-        <footer className="relative z-20 border-t border-cyan-500/10 py-4 px-6 text-center text-xs font-mono text-slate-400 bg-navy-950/40 backdrop-blur-md">
+        <footer className="relative z-20 border-t border-cyan-500/10 py-3 px-6 text-center text-xs text-slate-400 bg-navy-950/40 backdrop-blur-md">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-            <span>FocusMate AI • Module 8 Production Ready</span>
+            <span>FocusMate AI</span>
             <span className="text-cyan-400/80">
-              Privacy Guaranteed: Zero video or biometric data transmitted to servers
+              {locale === 'bn'
+                ? '১০০% অন-ডিভাইস প্রাইভেসি: কোনো ভিডিও বা বায়োমেট্রিক ডেটা সার্ভারে পাঠানো হয় না'
+                : 'Privacy Guaranteed: Zero video or biometric data transmitted to servers'}
             </span>
-            <span>Port 5173 (Vite) ↔ Port 8000 (Django)</span>
           </div>
         </footer>
       )}
 
       {/* Mobile Bottom Tab Bar (fixed bottom for screens < 768px, only on App Cockpit) */}
       {isAppRoute && (
-        <div className="bottom-tabs fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 md:hidden py-2 px-6 flex items-center justify-around shadow-2xl">
-          <NavLink
-            to="/app"
-            end
-            className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-              }`
-            }
-          >
-            <span className="text-base">🎥</span>
-            <span>লাইভ</span>
-          </NavLink>
-
-          <NavLink
-            to="/app/dashboard"
-            className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-              }`
-            }
-          >
-            <span className="text-base">📊</span>
-            <span>ড্যাশবোর্ড</span>
-          </NavLink>
-
-          <NavLink
-            to="/app/achievements"
-            className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-              }`
-            }
-          >
-            <span className="text-base">🏆</span>
-            <span>অর্জন</span>
-          </NavLink>
-
-          <NavLink
-            to="/app/report"
-            className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-              }`
-            }
-          >
-            <span className="text-base">📑</span>
-            <span>রিপোর্ট</span>
-          </NavLink>
-
-          <NavLink
-            to="/app/coach"
-            className={({ isActive }) =>
-              `flex flex-col items-center gap-1 text-[11px] font-mono transition-colors ${isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
-              }`
-            }
-          >
-            <span className="text-base">🧠</span>
-            <span>{t('nav.coach')}</span>
-          </NavLink>
+        <div className="bottom-tabs fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 md:hidden py-2 px-4 flex items-center justify-around shadow-2xl">
+          {[
+            { to: '/app', end: true, Icon: Video, label: t('nav.live') },
+            { to: '/app/dashboard', Icon: BarChart3, label: t('nav.dashboard') },
+            { to: '/app/tasks', Icon: CheckSquare, label: t('nav.tasks') },
+            { to: '/app/schedule', Icon: CalendarDays, label: t('nav.schedule') },
+            { to: '/app/coach', Icon: BrainCircuit, label: t('nav.coach') },
+          ].map(({ to, end, Icon, label }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={end}
+              className={({ isActive }) =>
+                `flex flex-col items-center gap-1 text-[11px] font-medium transition-colors ${
+                  isActive ? 'text-cyan-400 font-bold' : 'text-slate-400 hover:text-slate-200'
+                }`
+              }
+            >
+              <Icon className="w-4 h-4" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
         </div>
       )}
       {/* PWA Manager (Update deferral during active study & Install prompt) */}
@@ -1465,7 +1399,9 @@ export default function App() {
       <ProfileProvider>
         <ThemeProvider>
           <AmbientAudioProvider>
-            <AppContent />
+            <LayoutGroup>
+              <AppContent />
+            </LayoutGroup>
           </AmbientAudioProvider>
         </ThemeProvider>
       </ProfileProvider>

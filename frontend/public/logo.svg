@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="fm-bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0b1528" />
+      <stop offset="100%" stop-color="#050814" />
+    </linearGradient>
+    <linearGradient id="fm-ring" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="55%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#818cf8" />
+    </linearGradient>
+    <linearGradient id="fm-iris" x1="20" y1="20" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#6366f1" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#fm-bg)" stroke="url(#fm-ring)" stroke-width="2.5" />
+  <path d="M14 32C18.5 23.5 25 19.5 32 19.5C39 19.5 45.5 23.5 50 32C45.5 40.5 39 44.5 32 44.5C25 44.5 18.5 40.5 14 32Z" stroke="url(#fm-ring)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="32" cy="32" r="7.5" fill="url(#fm-iris)" fill-opacity="0.22" stroke="#22d3ee" stroke-width="2.2" />
+  <circle cx="32" cy="32" r="3" fill="#22d3ee" />
+  <path d="M47 13L48.4 16.6L52 18L48.4 19.4L47 23L45.6 19.4L42 18L45.6 16.6L47 13Z" fill="#34d399" />
+</svg>

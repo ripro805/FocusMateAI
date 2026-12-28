@@ -14,6 +14,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { GazeIndicator } from './GazeIndicator';
 import { PhoneChip } from './phone/PhoneChip';
 import { PhoneBoundingBox } from './phone/PhoneBoundingBox';
+import { useI18n } from '../i18n/I18nContext';
 
 export function CameraHUD({
   videoRef,
@@ -34,8 +35,11 @@ export function CameraHUD({
   phoneState = 'none',
   phoneConfidence = 0,
   phoneTracks = [],
-  lang = 'bn',
+  lang,
 }) {
+  const { locale } = useI18n();
+  const activeLang = lang || locale || 'bn';
+  const isBn = activeLang === 'bn';
   return (
     <div className="relative w-full aspect-[4/3] max-w-[640px] mx-auto rounded-2xl overflow-hidden cyber-glass border border-cyan-500/30 shadow-2xl shadow-cyan-950/50 bg-[#070b18]">
       {/* HUD Corner Brackets */}
@@ -74,8 +78,12 @@ export function CameraHUD({
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
               </svg>
             </div>
-            <p className="text-xs font-mono tracking-widest text-cyan-400/80 uppercase">Privacy Mode Active</p>
-            <p className="text-[11px] text-slate-400">Video hidden • Only landmark mesh is processed</p>
+            <p className="text-xs font-mono tracking-widest text-cyan-400/80 uppercase">
+              {isBn ? 'প্রাইভেসি মোড সক্রিয়' : 'Privacy Mode Active'}
+            </p>
+            <p className="text-[11px] text-slate-400">
+              {isBn ? 'ভিডিও লুকানো • শুধু ফেস মেশ প্রসেস হচ্ছে' : 'Video hidden • Only landmark mesh is processed'}
+            </p>
           </div>
         </div>
       )}
@@ -103,14 +111,29 @@ export function CameraHUD({
             </svg>
           </div>
           <h3 className="font-heading text-lg font-bold text-white tracking-wider mb-1">
-            CAMERA FEED STANDBY
+            {isBn ? 'ক্যামেরা ফিড স্ট্যান্ডবাই' : 'CAMERA FEED STANDBY'}
           </h3>
           <p className="text-xs text-slate-400 max-w-xs mb-4">
-            Click <span className="text-cyan-400 font-medium">"Start Session"</span> to activate local face mesh tracking and real-time focus analysis.
+            {isBn ? (
+              <>
+                লোকাল ফেস মেশ ট্র্যাকিং ও রিয়েল-টাইম ফোকাস বিশ্লেষণ শুরু করতে{' '}
+                <span className="text-cyan-400 font-medium">"সেশন শুরু করুন"</span>-এ ক্লিক করুন।
+              </>
+            ) : (
+              <>
+                Click <span className="text-cyan-400 font-medium">"Start Session"</span> to activate local face mesh tracking and real-time focus analysis.
+              </>
+            )}
           </p>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/80 border border-slate-700 text-[11px] font-mono text-slate-300">
             <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            {isModelReady ? 'MediaPipe FaceLandmarker Ready' : 'Loading Neural Vision Model...'}
+            {isModelReady
+              ? isBn
+                ? 'এআই ভিশন মডেল প্রস্তুত'
+                : 'MediaPipe FaceLandmarker Ready'
+              : isBn
+              ? 'এআই ভিশন মডেল লোড হচ্ছে...'
+              : 'Loading Neural Vision Model...'}
           </div>
         </div>
       )}
@@ -125,11 +148,15 @@ export function CameraHUD({
               <div className="flex items-center justify-between gap-3 text-cyan-300 font-semibold">
                 <div className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
-                  <span>HUD MESH: {faceFound ? 'LOCKED' : 'TRACKING'}</span>
+                  <span>
+                    {isBn
+                      ? `ফেস মেশ: ${faceFound ? 'লকড' : 'খুঁজছে'}`
+                      : `HUD MESH: ${faceFound ? 'LOCKED' : 'TRACKING'}`}
+                  </span>
                 </div>
                 {isYawning && (
                   <span className="px-1.5 py-0.5 rounded bg-amber-500/30 border border-amber-400 text-amber-300 text-[10px]">
-                    YAWNING
+                    {isBn ? 'হাই তোলা' : 'YAWNING'}
                   </span>
                 )}
               </div>
@@ -167,7 +194,9 @@ export function CameraHUD({
                     <svg className="w-3.5 h-3.5 text-cyan-300 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                     </svg>
-                    <span>READING MODE ({relativePitch > 0 ? `+${relativePitch}°` : `${relativePitch}°`})</span>
+                    <span>
+                      {isBn ? 'রিডিং মোড' : 'READING MODE'} ({relativePitch > 0 ? `+${relativePitch}°` : `${relativePitch}°`})
+                    </span>
                   </motion.div>
                 )}
 
@@ -180,7 +209,7 @@ export function CameraHUD({
                     className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-amber-500/20 border border-amber-500/50 backdrop-blur-md text-amber-300 font-mono text-xs shadow-lg shadow-amber-950/40"
                   >
                     <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                    <span>Face Not Detected</span>
+                    <span>{isBn ? 'মুখ শনাক্ত হয়নি' : 'Face Not Detected'}</span>
                   </motion.div>
                 )}
 
@@ -195,12 +224,12 @@ export function CameraHUD({
                     <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
                     </svg>
-                    <span>Low Light Environment</span>
+                    <span>{isBn ? 'কম আলোর পরিবেশ' : 'Low Light Environment'}</span>
                   </motion.div>
                 )}
 
                 {/* Phone Detection Chip */}
-                <PhoneChip state={phoneState} confidence={phoneConfidence} isPrivacyMode={privacyMode} lang={lang} />
+                <PhoneChip state={phoneState} confidence={phoneConfidence} isPrivacyMode={privacyMode} lang={activeLang} />
               </AnimatePresence>
             </div>
           </div>
@@ -208,11 +237,15 @@ export function CameraHUD({
           {/* Bottom Row HUD telemetry & Gaze preview chip */}
           <div className="flex items-end justify-between">
             <div className="hidden sm:flex items-center gap-2 bg-navy-950/80 backdrop-blur-md px-2.5 py-1 rounded border border-cyan-500/20 text-[10px] font-mono text-slate-400">
-              <span>IRIS GAZE: {gaze?.isLookingAtScreen ? 'FOCUSED ON SCREEN' : 'LOOKING AWAY'}</span>
+              <span>
+                {isBn
+                  ? `দৃষ্টি: ${gaze?.isLookingAtScreen ? 'স্ক্রিনে মনোযোগী' : 'দূরে তাকানো'}`
+                  : `IRIS GAZE: ${gaze?.isLookingAtScreen ? 'FOCUSED ON SCREEN' : 'LOOKING AWAY'}`}
+              </span>
             </div>
 
             <div className="bg-navy-950/80 backdrop-blur-md px-2.5 py-1 rounded border border-cyan-500/20 text-[10px] font-mono text-cyan-400">
-              LOCAL PRIVACY ENCLAVE
+              {isBn ? '১০০% লোকাল প্রাইভেসি' : 'LOCAL PRIVACY ENCLAVE'}
             </div>
           </div>
         </div>

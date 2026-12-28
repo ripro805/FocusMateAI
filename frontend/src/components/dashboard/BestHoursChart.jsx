@@ -14,6 +14,7 @@ import {
   Cell,
   CartesianGrid,
 } from 'recharts';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 function formatHour(h) {
   if (h === 0) return '12A';
@@ -29,7 +30,7 @@ function getScoreColor(score) {
   return '#f43f5e'; // Rose 500
 }
 
-function CustomTooltip({ active, payload }) {
+function CustomTooltip({ active, payload, isBn }) {
   if (!active || !payload || payload.length === 0) return null;
   const d = payload[0].payload;
   const ampm = d.hour >= 12 ? 'PM' : 'AM';
@@ -40,12 +41,12 @@ function CustomTooltip({ active, payload }) {
     <div className="cyber-glass rounded-xl p-3 border border-slate-700 bg-slate-900/95 text-xs space-y-1">
       <div className="font-bold text-white border-b border-slate-800 pb-1">{hourLabel}</div>
       <div className="text-slate-300">
-        পড়ার সময়: <strong className="text-white">{d.studyMinutes} মিনিট</strong>
+        {isBn ? 'পড়ার সময়:' : 'Study time:'} <strong className="text-white">{d.studyMinutes} {isBn ? 'মিনিট' : 'min'}</strong>
       </div>
       <div className="text-slate-300">
-        ফোকাস স্কোর:{' '}
+        {isBn ? 'ফোকাস স্কোর:' : 'Focus score:'}{' '}
         <strong style={{ color: getScoreColor(d.focus_score) }}>
-          {d.focus_score !== null ? `${d.focus_score}%` : 'ডাটা অপ্রতুল (<১০ মি.)'}
+          {d.focus_score !== null ? `${d.focus_score}%` : (isBn ? 'ডাটা অপ্রতুল (<১০ মি.)' : 'Insufficient (<10m)')}
         </strong>
       </div>
     </div>
@@ -53,6 +54,8 @@ function CustomTooltip({ active, payload }) {
 }
 
 export default function BestHoursChart({ hourlyData, bestHours = [] }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const list = hourlyData || [];
   const topWindow = bestHours && bestHours.length > 0 ? bestHours[0] : null;
 
@@ -74,14 +77,14 @@ export default function BestHoursChart({ hourlyData, bestHours = [] }) {
           <div className="flex items-center gap-2">
             <span className="text-emerald-400 text-sm">✨</span>
             <span className="text-slate-300">
-              সর্বোচ্চ ফোকাস উইন্ডো:{' '}
+              {isBn ? 'সর্বোচ্চ ফোকাস উইন্ডো:' : 'Peak focus window:'}{' '}
               <strong className="text-white">
                 {formatWinHour(topWindow.start_hour)} – {formatWinHour(topWindow.end_hour)}
               </strong>
             </span>
           </div>
           <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">
-            {topWindow.focus_score}% স্কোর
+            {topWindow.focus_score}% {isBn ? 'স্কোর' : 'score'}
           </span>
         </div>
       )}
@@ -104,7 +107,7 @@ export default function BestHoursChart({ hourlyData, bestHours = [] }) {
               axisLine={{ stroke: '#334155' }}
               unit="m"
             />
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip content={<CustomTooltip isBn={isBn} />} />
             <Bar dataKey="studyMinutes" radius={[3, 3, 0, 0]}>
               {chartData.map((entry, index) => (
                 <Cell key={`hour-cell-${index}`} fill={getScoreColor(entry.focus_score)} />

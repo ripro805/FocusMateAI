@@ -6,6 +6,7 @@
 
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
+import { Smartphone, Maximize2, Coffee } from 'lucide-react';
 
 import { CameraHUD } from '../components/CameraHUD';
 import { StatusOrb } from '../components/StatusOrb';
@@ -16,7 +17,7 @@ import PomodoroPanel from '../components/pomodoro/PomodoroPanel';
 import BreakScreen from '../components/pomodoro/BreakScreen';
 import PhoneFramingGuide from '../components/deskstand/PhoneFramingGuide';
 import { WebStatusChip } from '../components/extension/WebStatusChip';
-import { useT } from '../i18n/I18nContext';
+import { useT, useI18n } from '../i18n/I18nContext';
 
 export default function LivePage({
   videoRef,
@@ -57,6 +58,7 @@ export default function LivePage({
   extension = null,
 }) {
   const t = useT();
+  const { locale } = useI18n();
   const [showFramingGuide, setShowFramingGuide] = useState(false);
   const [breakNudgeDismissed, setBreakNudgeDismissed] = useState(false);
 
@@ -180,16 +182,16 @@ export default function LivePage({
                   : 'bg-slate-800/80 text-slate-400 hover:text-slate-200 border border-slate-700/60'
               }`}
             >
-              <span>📱</span>
+              <Smartphone className="w-3.5 h-3.5" />
               <span>{isLowPower ? t('live.desk_stand_active') : t('live.desk_stand_mode')}</span>
             </button>
 
             <button
               onClick={() => setShowFramingGuide(true)}
-              className="px-2.5 py-1.5 rounded-xl text-xs text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition-colors flex items-center gap-1"
+              className="px-2.5 py-1.5 rounded-xl text-xs text-slate-400 hover:text-cyan-300 hover:bg-slate-800 transition-colors flex items-center gap-1.5"
               title={t('low_power.phone_guide_title')}
             >
-              <span>📐</span>
+              <Maximize2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{t('low_power.phone_guide_title')}</span>
             </button>
 
@@ -286,7 +288,7 @@ export default function LivePage({
               onSkipBreak={onSkipBreak}
               onExtendBreak={onExtendBreak}
               extensionsCount={pomodoroState.breakExtensionsCount}
-              language={profile?.language || 'bn'}
+              language={locale}
             />
           </motion.div>
         ) : (
@@ -316,7 +318,7 @@ export default function LivePage({
                 phoneState={phoneDetection?.status?.state || 'none'}
                 phoneConfidence={phoneDetection?.status?.confidence || 0}
                 phoneTracks={settings.phoneShowBoxes !== false ? (phoneDetection?.tracks || []) : []}
-                lang={settings.language || 'bn'}
+                lang={locale}
               />
 
               {/* Hardware Acceleration & Pipeline Status Info */}

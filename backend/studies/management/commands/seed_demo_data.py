@@ -286,11 +286,14 @@ class Command(BaseCommand):
 
         user, created = User.objects.get_or_create(
             email=persona["email"],
-            defaults={"is_active": True},
+            defaults={"is_active": True, "email_verified_at": timezone.now()},
         )
         if created:
             user.set_password(DEMO_DEFAULT_PASSWORD)
             user.save()
+        elif not user.email_verified_at:
+            user.email_verified_at = timezone.now()
+            user.save(update_fields=["email_verified_at"])
 
         profile, _ = Profile.objects.get_or_create(user=user)
         profile.display_name = persona["display_name"]
@@ -793,7 +796,8 @@ class Command(BaseCommand):
         )
         year, week_num, _ = today.isocalendar()
         period_key = f"{year}-W{week_num:02d}"
-        CoachService(user).generate_weekly_plan(ctx, mapping, period_key)
+        from coach.providers.mock import MockProvider
+        CoachService(user, provider=MockProvider()).generate_weekly_plan(ctx, mapping, period_key)
 
         # Deterministic demo Ask Coach insight report
         CoachReport.objects.update_or_create(

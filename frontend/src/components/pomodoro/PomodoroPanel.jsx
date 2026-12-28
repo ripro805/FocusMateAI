@@ -7,6 +7,7 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { POMODORO_PRESETS } from '../../lib/pomodoro/presets.js';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function PomodoroPanel({
   pomodoroState,
@@ -18,6 +19,8 @@ export default function PomodoroPanel({
   onExtendBreak,
   onDismissSmartBreak,
 }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const {
     mode,
     setMode,
@@ -236,7 +239,7 @@ export default function PomodoroPanel({
                 onClick={onStartPomodoro}
                 className="flex-1 sm:flex-none px-6 py-2.5 rounded-xl text-xs font-mono font-bold bg-gradient-to-r from-cyan-500 to-teal-500 text-slate-950 hover:brightness-110 shadow-lg shadow-cyan-500/25 transition-all"
               >
-                পমোডোরো শুরু করুন &rarr;
+                {isBn ? 'পমোডোরো শুরু করুন' : 'Start Pomodoro'} &rarr;
               </button>
             )}
 
@@ -247,14 +250,14 @@ export default function PomodoroPanel({
                   className="px-3.5 py-2 rounded-xl text-xs font-mono border border-slate-700 text-slate-300 hover:bg-slate-800 transition-colors"
                   title="Complete block early and transition to break"
                 >
-                  বিরতিতে যান
+                  {isBn ? 'বিরতিতে যান' : 'Take Break'}
                 </button>
                 <button
                   onClick={onStopPomodoro}
                   className="px-3.5 py-2 rounded-xl text-xs font-mono border border-rose-500/40 text-rose-300 hover:bg-rose-500/10 transition-colors"
                   title="Stop Pomodoro run"
                 >
-                  থামুন
+                  {isBn ? 'থামুন' : 'Stop'}
                 </button>
               </>
             )}
@@ -266,13 +269,13 @@ export default function PomodoroPanel({
                   disabled={breakExtensionsCount >= 2}
                   className="px-3 py-2 rounded-xl text-xs font-mono border border-teal-500/40 text-teal-300 hover:bg-teal-500/10 disabled:opacity-40 transition-colors"
                 >
-                  +২ মিনিট ({breakExtensionsCount}/২)
+                  {isBn ? `+২ মিনিট (${breakExtensionsCount}/২)` : `+2m (${breakExtensionsCount}/2)`}
                 </button>
                 <button
                   onClick={onSkipBreak}
                   className="px-4 py-2 rounded-xl text-xs font-mono font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition-colors"
                 >
-                  বিরতি শেষ &rarr;
+                  {isBn ? 'বিরতি শেষ' : 'End Break'} &rarr;
                 </button>
               </>
             )}
@@ -283,8 +286,12 @@ export default function PomodoroPanel({
       {/* Free Mode Info Notice */}
       {mode === 'free' && (
         <div className="text-xs font-mono text-slate-400 flex items-center justify-between">
-          <span>মুক্ত স্টাডি মোড সক্রিয়: আপনি নিজের সুবিধামত সেশন রেকর্ড করতে পারবেন।</span>
-          <span className="text-[11px] text-cyan-400 font-bold">Free Timer</span>
+          <span>
+            {isBn
+              ? 'মুক্ত স্টাডি মোড সক্রিয়: আপনি নিজের সুবিধামত সেশন রেকর্ড করতে পারবেন।'
+              : 'Free Study Mode active: record focus sessions at your own pace.'}
+          </span>
+          <span className="text-[11px] text-cyan-400 font-bold">{isBn ? 'ফ্রি টাইমার' : 'Free Timer'}</span>
         </div>
       )}
     </div>

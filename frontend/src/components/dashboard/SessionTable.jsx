@@ -4,6 +4,7 @@
  */
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 function formatDuration(seconds) {
   const m = Math.round(seconds / 60);
@@ -15,6 +16,8 @@ function formatDuration(seconds) {
 
 export default function SessionTable({ sessions = [] }) {
   const navigate = useNavigate();
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('started_at'); // 'started_at' | 'focus_score' | 'duration_seconds'
   const [sortAsc, setSortAsc] = useState(false);
@@ -53,13 +56,13 @@ export default function SessionTable({ sessions = [] }) {
       <div className="flex items-center justify-between gap-3">
         <input
           type="text"
-          placeholder="নোট বা বিষয় দিয়ে ফিল্টার করুন..."
+          placeholder={isBn ? 'নোট বা বিষয় দিয়ে ফিল্টার করুন...' : 'Filter by notes or subject...'}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="w-full sm:w-72 px-3 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-400"
         />
         <span className="text-xs font-mono text-slate-400">
-          মোট {sorted.length} টি সেশন
+          {isBn ? `মোট ${sorted.length} টি সেশন` : `${sorted.length} sessions`}
         </span>
       </div>
 
@@ -72,30 +75,30 @@ export default function SessionTable({ sessions = [] }) {
                 onClick={() => handleSort('started_at')}
                 className="py-3 px-4 cursor-pointer hover:text-white"
               >
-                তারিখ ও সময় {sortBy === 'started_at' ? (sortAsc ? '▲' : '▼') : ''}
+                {isBn ? 'তারিখ ও সময়' : 'Date & Time'} {sortBy === 'started_at' ? (sortAsc ? '▲' : '▼') : ''}
               </th>
-              <th className="py-3 px-4">বিষয়</th>
+              <th className="py-3 px-4">{isBn ? 'বিষয়' : 'Subject'}</th>
               <th
                 onClick={() => handleSort('duration_seconds')}
                 className="py-3 px-4 cursor-pointer hover:text-white"
               >
-                সময়কাল {sortBy === 'duration_seconds' ? (sortAsc ? '▲' : '▼') : ''}
+                {isBn ? 'সময়কাল' : 'Duration'} {sortBy === 'duration_seconds' ? (sortAsc ? '▲' : '▼') : ''}
               </th>
               <th
                 onClick={() => handleSort('focus_score')}
                 className="py-3 px-4 cursor-pointer hover:text-white"
               >
-                ফোকাস স্কোর {sortBy === 'focus_score' ? (sortAsc ? '▲' : '▼') : ''}
+                {isBn ? 'ফোকাস স্কোর' : 'Focus Score'} {sortBy === 'focus_score' ? (sortAsc ? '▲' : '▼') : ''}
               </th>
-              <th className="py-3 px-4 hidden md:table-cell">নোট</th>
-              <th className="py-3 px-4 text-right">অ্যাকশন</th>
+              <th className="py-3 px-4 hidden md:table-cell">{isBn ? 'নোট' : 'Notes'}</th>
+              <th className="py-3 px-4 text-right">{isBn ? 'অ্যাকশন' : 'Action'}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/60">
             {sorted.length === 0 ? (
               <tr>
                 <td colSpan="6" className="py-8 text-center text-slate-500 font-mono">
-                  কোনো স্টাডি সেশন পাওয়া যায়নি
+                  {isBn ? 'কোনো স্টাডি সেশন পাওয়া যায়নি' : 'No study sessions found'}
                 </td>
               </tr>
             ) : (
@@ -159,7 +162,7 @@ export default function SessionTable({ sessions = [] }) {
                     </td>
                     <td className="py-3 px-4 text-right">
                       <span className="text-cyan-400 hover:text-cyan-300 font-mono font-semibold text-xs">
-                        বিস্তারিত →
+                        {isBn ? 'বিস্তারিত →' : 'Details →'}
                       </span>
                     </td>
                   </tr>

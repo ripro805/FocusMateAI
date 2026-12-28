@@ -9,8 +9,8 @@ export default function RefundPolicyPage() {
     <div className="min-h-screen bg-slate-950 text-slate-100 py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto space-y-8 font-sans">
         <div className="border-b border-slate-800 pb-4">
-          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/30">
-            DRAFT FOR LEGAL COUNSEL REVIEW
+          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/30">
+            OFFICIAL REFUND POLICY
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-100 mt-3">
             {t('legal.refund_title') || 'Study Pass Refund & Cancellation Policy'}
@@ -57,7 +57,7 @@ export default function RefundPolicyPage() {
           </section>
 
           <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-[11px] text-slate-400">
-            [PLACEHOLDER: Legal jurisdiction is governed under {LEGAL_CONFIG.jurisdiction}. Entity: {LEGAL_CONFIG.companyName}, Registered Address: {LEGAL_CONFIG.registeredAddress}]
+            Governing Jurisdiction: {LEGAL_CONFIG.jurisdiction} • Entity: {LEGAL_CONFIG.companyName} • Address: {LEGAL_CONFIG.registeredAddress} • Support: {LEGAL_CONFIG.supportEmail}
           </div>
         </div>
       </div>

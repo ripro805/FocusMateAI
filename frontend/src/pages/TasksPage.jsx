@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CheckSquare, Sparkles, Plus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useI18n } from '../i18n/I18nContext';
 import { listSubjects } from '../api/subjects';
 import {
   listTasks,
@@ -25,6 +27,8 @@ const PRIORITY_STYLES = {
 
 export default function TasksPage() {
   const { isAuthenticated } = useAuth();
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const navigate = useNavigate();
 
   const [tasks, setTasks] = useState([]);
@@ -170,30 +174,36 @@ export default function TasksPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-2.5">
-            <span>📋</span>
-            <span>Smart Task Planner</span>
+          <h1 className="text-2xl md:text-3xl font-extrabold text-white flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+              <CheckSquare className="w-5 h-5" />
+            </span>
+            <span>{isBn ? 'স্মার্ট টাস্ক প্ল্যানার' : 'Smart Task Planner'}</span>
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Plan study tasks, break them into subtasks, and launch focus sessions directly.
+            {isBn
+              ? 'পড়াশোনার কাজ ভাগ করুন, সাবটাস্ক তৈরি করুন এবং সরাসরি ফোকাস সেশন শুরু করুন।'
+              : 'Plan study tasks, break them into subtasks, and launch focus sessions directly.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleLoadCoachRecs}
-            className="px-4 py-2 rounded-xl border border-indigo-500/40 bg-indigo-950/50 hover:bg-indigo-900/60 text-indigo-200 text-xs font-semibold transition"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-indigo-500/40 bg-indigo-950/50 hover:bg-indigo-900/60 text-indigo-200 text-xs font-semibold transition hover:scale-105"
           >
-            🤖 AI Task Advisor
+            <Sparkles className="w-3.5 h-3.5 text-indigo-300" />
+            <span>{isBn ? 'AI টাস্ক পরামর্শ' : 'AI Task Advisor'}</span>
           </button>
           <button
             onClick={() => {
               setEditingTask(null);
               setIsFormOpen(true);
             }}
-            className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 text-xs font-bold shadow-lg shadow-cyan-500/20 hover:brightness-110 transition"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 text-xs font-bold shadow-lg shadow-cyan-500/20 hover:brightness-110 transition hover:scale-105"
           >
-            + New Study Task
+            <Plus className="w-3.5 h-3.5" />
+            <span>{isBn ? 'নতুন টাস্ক' : 'New Study Task'}</span>
           </button>
         </div>
       </div>
@@ -217,12 +227,12 @@ export default function TasksPage() {
       {stats && (
         <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
           {[
-            { label: "Today's Tasks", value: stats.today_count, bucketKey: 'today', color: 'text-cyan-400' },
-            { label: 'Upcoming', value: stats.upcoming_count, bucketKey: 'upcoming', color: 'text-indigo-400' },
-            { label: 'Overdue', value: stats.overdue_count, bucketKey: 'overdue', color: 'text-rose-400' },
-            { label: 'High Priority', value: stats.high_priority_count, bucketKey: 'high_priority', color: 'text-amber-400' },
-            { label: 'Completed', value: stats.completed_count, bucketKey: 'completed', color: 'text-emerald-400' },
-            { label: 'Completion Rate', value: `${stats.completion_rate}%`, bucketKey: 'all', color: 'text-white' },
+            { label: isBn ? 'আজকের টাস্ক' : "Today's Tasks", value: stats.today_count, bucketKey: 'today', color: 'text-cyan-400' },
+            { label: isBn ? 'আসন্ন' : 'Upcoming', value: stats.upcoming_count, bucketKey: 'upcoming', color: 'text-indigo-400' },
+            { label: isBn ? 'সময় উত্তীর্ণ' : 'Overdue', value: stats.overdue_count, bucketKey: 'overdue', color: 'text-rose-400' },
+            { label: isBn ? 'জরুরি/উচ্চ' : 'High Priority', value: stats.high_priority_count, bucketKey: 'high_priority', color: 'text-amber-400' },
+            { label: isBn ? 'সম্পন্ন' : 'Completed', value: stats.completed_count, bucketKey: 'completed', color: 'text-emerald-400' },
+            { label: isBn ? 'সম্পন্ন হার' : 'Completion Rate', value: `${stats.completion_rate}%`, bucketKey: 'all', color: 'text-white' },
           ].map((card) => (
             <button
               key={card.label}

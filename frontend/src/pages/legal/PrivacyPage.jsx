@@ -144,7 +144,53 @@ export default function PrivacyPage() {
             </table>
           </div>
 
-          <h2 className="text-xl font-bold text-white border-b border-slate-800 pb-2 mt-10">3. Student Rights (GDPR & Data Portability)</h2>
+          <h2 className="text-xl font-bold text-white border-b border-slate-800 pb-2 mt-10">3. Detailed Policy Disclosures</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+              <h3 className="font-bold text-cyan-300">User Account & Personal Information</h3>
+              <p className="text-slate-300">
+                We collect your email address, display name, preferred language, timezone, daily focus goal, and hashed password
+                to authenticate your account and isolate your study profiles.
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+              <h3 className="font-bold text-cyan-300">Payment Information</h3>
+              <p className="text-slate-300">
+                Study pass checkouts are processed through SSLCommerz (or configured payment providers). FocusMate AI
+                never stores card numbers, PINs, or mobile banking credentials—only transaction IDs, plan entitlements, and receipts.
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+              <h3 className="font-bold text-cyan-300">Calendar Access Permissions</h3>
+              <p className="text-slate-300">
+                When you connect Google Calendar or Outlook, we request minimum scopes (`calendar.events`, `calendar.readonly`)
+                to read availability and sync approved study blocks. OAuth tokens are encrypted at rest on the server and can be revoked anytime.
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+              <h3 className="font-bold text-cyan-300">AI Processing</h3>
+              <p className="text-slate-300">
+                Attention & drowsiness vision runs 100% on-device via WebAssembly. The optional AI Study Coach is disabled by default
+                and only sends anonymized aggregate metrics (never raw video, emails, or real names) after explicit consent.
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+              <h3 className="font-bold text-cyan-300">Data Retention & Account Deletion</h3>
+              <p className="text-slate-300">
+                Camera frames are discarded every ~30ms. Client error logs purge after 30 days and cached AI Coach reports after 90 days.
+                You can export your JSON data or permanently delete your account (cascade-purging all records) anytime in Settings.
+              </p>
+            </div>
+            <div className="p-4 rounded-xl bg-slate-900/60 border border-slate-800 space-y-1.5">
+              <h3 className="font-bold text-cyan-300">Third-Party Services</h3>
+              <p className="text-slate-300">
+                Infrastructure relies on Neon (PostgreSQL), Upstash (Redis), Vercel (frontend), Render (backend), SMTP email delivery,
+                SSLCommerz (payments), Google/Microsoft Calendar APIs (optional), and configured LLM providers (opt-in Coach only).
+              </p>
+            </div>
+          </div>
+
+          <h2 className="text-xl font-bold text-white border-b border-slate-800 pb-2 mt-10">4. Student Rights & Institutional DPA</h2>
           <p>
             You have full control over your study data at all times:
           </p>
@@ -152,15 +198,23 @@ export default function PrivacyPage() {
             <li><strong>Data Export:</strong> Export your complete study timeline, sessions, events, and calibration baseline in JSON format at any time from your Account Settings.</li>
             <li><strong>Right to Deletion:</strong> Clicking "Delete Account" instantly purges your user profile, calibration parameters, and all study session records via database CASCADE.</li>
             <li><strong>Guest Mode:</strong> You may use FocusMate AI without creating an account; in guest mode, 100% of your data remains inside your browser's IndexedDB.</li>
+            <li><strong>B2B Schools & Institutions:</strong> Review our{' '}
+              <Link to="/dpa" className="text-cyan-400 underline hover:text-cyan-300">
+                Data Processing Agreement (DPA)
+              </Link>{' '}
+              for controller/processor roles, K-Anonymity protections, and breach response commitments.
+            </li>
           </ul>
 
-          <h2 className="text-xl font-bold text-white border-b border-slate-800 pb-2 mt-10">4. Contacting the Data Protection Officer</h2>
+          <h2 className="text-xl font-bold text-white border-b border-slate-800 pb-2 mt-10">5. Contacting the Data Protection Officer</h2>
           <p>
-            If you have questions regarding our privacy practices or wish to submit a data subject inquiry, contact our Data Protection Officer at:
+            If you have questions regarding our privacy practices or wish to submit a data subject inquiry, contact us at:
           </p>
           <div className="p-4 rounded-xl bg-slate-900 border border-slate-800 font-mono text-xs text-cyan-300">
+            Entity: {LEGAL_CONFIG.companyName} <br />
             Email: {LEGAL_CONFIG.dpoEmail} <br />
-            Address: {LEGAL_CONFIG.registeredAddress}
+            Address: {LEGAL_CONFIG.registeredAddress} <br />
+            Website: {LEGAL_CONFIG.website}
           </div>
         </section>
       </main>

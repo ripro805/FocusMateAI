@@ -3,6 +3,7 @@
  * 26-week (182 days) GitHub-style study activity calendar with 5 quantile levels and goal-hit indicators.
  */
 import React, { useState } from 'react';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 const LEVEL_COLORS = [
   '#1e293b', // Level 0: No study (slate 800)
@@ -15,13 +16,15 @@ const LEVEL_COLORS = [
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function CalendarHeatmap({ heatmapData }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   const [hoveredDay, setHoveredDay] = useState(null);
 
   const days = heatmapData?.days || [];
   if (days.length === 0) {
     return (
       <div className="w-full h-32 flex items-center justify-center text-xs text-slate-500 font-mono">
-        কোনো ক্যালেন্ডার ডাটা নেই (No heatmap data)
+        {isBn ? 'কোনো ক্যালেন্ডার ডাটা নেই' : 'No heatmap data'}
       </div>
     );
   }
@@ -142,10 +145,10 @@ export default function CalendarHeatmap({ heatmapData }) {
             <strong>{hoveredDay.date}</strong>
           </div>
           <div className="flex items-center gap-3">
-            <span>পড়ার সময়: {Math.round(hoveredDay.study_seconds / 60)} মিনিট</span>
+            <span>{isBn ? 'পড়ার সময়:' : 'Study time:'} {Math.round(hoveredDay.study_seconds / 60)} {isBn ? 'মিনিট' : 'min'}</span>
             {hoveredDay.goal_hit && (
               <span className="text-amber-400 font-bold flex items-center gap-1">
-                <span>🎯</span> লক্ষ্য পূরণ
+                <span>🎯</span> {isBn ? 'লক্ষ্য পূরণ' : 'Goal Hit'}
               </span>
             )}
           </div>
@@ -159,16 +162,16 @@ export default function CalendarHeatmap({ heatmapData }) {
             <span className="w-2.5 h-2.5 rounded-sm border border-amber-400 flex items-center justify-center">
               <span className="w-1 h-1 rounded-full bg-amber-400" />
             </span>
-            <span>দৈনিক লক্ষ্য পূরণ (Goal Hit)</span>
+            <span>{isBn ? 'দৈনিক লক্ষ্য পূরণ' : 'Daily Goal Hit'}</span>
           </span>
         </div>
 
         <div className="flex items-center gap-1.5">
-          <span>কম</span>
+          <span>{isBn ? 'কম' : 'Less'}</span>
           {LEVEL_COLORS.map((c, i) => (
             <span key={i} className="w-3 h-3 rounded-sm" style={{ backgroundColor: c }} />
           ))}
-          <span>বেশি</span>
+          <span>{isBn ? 'বেশি' : 'More'}</span>
         </div>
       </div>
     </div>

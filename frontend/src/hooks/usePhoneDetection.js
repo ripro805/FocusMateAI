@@ -16,6 +16,7 @@ export function usePhoneDetection({ enabled = false, sensitivity = 'medium', low
   const [loadProgress, setLoadProgress] = useState(0);
   const [allowedMode, setAllowedMode] = useState('off');
   const [tracks, setTracks] = useState([]);
+  const [bookDetected, setBookDetected] = useState(false);
 
   const detector = useRef(null);
   const tracker = useRef(new PhoneTracker());
@@ -24,6 +25,7 @@ export function usePhoneDetection({ enabled = false, sensitivity = 'medium', low
   const phoneAllowed = useRef(new PhoneAllowed());
   const enabledRef = useRef(enabled);
   const sensitivityRef = useRef(sensitivity);
+  const lastBookSeenMsRef = useRef(0);
 
   useEffect(() => {
     enabledRef.current = enabled;
@@ -84,12 +86,26 @@ export function usePhoneDetection({ enabled = false, sensitivity = 'medium', low
 
     const t0 = performance.now();
     detector.current.infer(videoEl, now, (detections, inferenceMs) => {
-      rate.current.recordInference(inferenceMs ?? (performance.now() - t0));
+      const inferNow = performance.now();
+      rate.current.recordInference(inferenceMs ?? (inferNow - t0));
 
-      const updatedTracks = tracker.current.update(detections, performance.now(), frameDims);
+      const safeDetections = detections || [];
+      const phoneDetections = safeDetections.filter((d) => !d.category || d.category === 'cell phone');
+      const hasBook = safeDetections.some((d) => d.category === 'book' && (d.score ?? 0) >= 0.30);
+
+      if (hasBook) {
+        lastBookSeenMsRef.current = inferNow;
+        setBookDetected(true);
+      } else if (lastBookSeenMsRef.current && inferNow - lastBookSeenMsRef.current <= 3000) {
+        setBookDetected(true);
+      } else {
+        setBookDetected(false);
+      }
+
+      const updatedTracks = tracker.current.update(phoneDetections, inferNow, frameDims);
       setTracks(updatedTracks);
 
-      const result = usage.current.update(updatedTracks, frameDims, faceBox, performance.now());
+      const result = usage.current.update(updatedTracks, frameDims, faceBox, inferNow);
       setStatus(result);
     });
   }, []);
@@ -107,9 +123,11 @@ export function usePhoneDetection({ enabled = false, sensitivity = 'medium', low
     tracker.current.reset();
     usage.current.reset();
     phoneAllowed.current.reset();
+    lastBookSeenMsRef.current = 0;
     setStatus({ state: 'none', confidence: 0, reasons: [], isTipNeeded: false });
     setAllowedMode('off');
     setTracks([]);
+    setBookDetected(false);
   }, []);
 
   return {
@@ -119,6 +137,7 @@ export function usePhoneDetection({ enabled = false, sensitivity = 'medium', low
     loadState, // 'idle' | 'loading' | 'ready' | 'error'
     loadProgress,
     tracks,
+    bookDetected,
     processFrame,
     setAllowMode,
     dismissTip,

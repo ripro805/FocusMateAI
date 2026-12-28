@@ -28,7 +28,7 @@ function downscale(bitmap, size) {
   return canvas;
 }
 
-/** Normalise a MediaPipe detection result to our {box,score} format. */
+/** Normalise a MediaPipe detection result to our {box,score,category} format. */
 function normalise(mpResult, origW, origH) {
   const detections = [];
   for (const det of mpResult.detections ?? []) {
@@ -46,6 +46,7 @@ function normalise(mpResult, origW, origH) {
         h: bb.height / origH,
       },
       score: cat.score,
+      category: cat.categoryName || 'cell phone',
     });
   }
   return detections;
@@ -59,7 +60,7 @@ async function init({ modelPath, scoreThreshold, maxResults, modelInputSize: inp
     self.postMessage({ type: 'progress', fraction: 0.1 });
 
     const vision = await FilesetResolver.forVisionTasks(
-      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm'
+      'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
     );
 
     self.postMessage({ type: 'progress', fraction: 0.4 });
@@ -71,8 +72,8 @@ async function init({ modelPath, scoreThreshold, maxResults, modelInputSize: inp
       },
       runningMode: 'VIDEO',
       scoreThreshold: scoreThreshold ?? 0.3,
-      maxResults: maxResults ?? 3,
-      categoryAllowlist: ['cell phone'],
+      maxResults: maxResults ?? 5,
+      categoryAllowlist: ['cell phone', 'book'],
     });
 
     self.postMessage({ type: 'progress', fraction: 1.0 });
@@ -115,6 +116,7 @@ async function infer({ frame, frameW, frameH, nowMs }) {
         h: d.box.h,
       },
       score: d.score,
+      category: d.category,
     }));
 
     self.postMessage({ type: 'result', detections, inferenceMs });

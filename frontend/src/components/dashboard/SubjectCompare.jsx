@@ -3,6 +3,7 @@
  * Horizontal progress bars comparing focus score, study time, and distractions across subjects.
  */
 import React from 'react';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 function formatDuration(seconds) {
   const m = Math.round(seconds / 60);
@@ -13,10 +14,12 @@ function formatDuration(seconds) {
 }
 
 export default function SubjectCompare({ subjects = [] }) {
+  const { locale } = useI18n();
+  const isBn = locale === 'bn';
   if (!subjects || subjects.length === 0) {
     return (
       <div className="w-full py-8 text-center text-xs text-slate-500 font-mono">
-        কোনো বিষয়ের ডাটা নেই (No subject data)
+        {isBn ? 'কোনো বিষয়ের ডাটা নেই' : 'No subject data'}
       </div>
     );
   }
@@ -40,7 +43,7 @@ export default function SubjectCompare({ subjects = [] }) {
                   {sub.name}
                 </span>
                 <span className="text-[11px] text-slate-400">
-                  ({sub.sessions_count} সেশন)
+                  ({sub.sessions_count} {isBn ? 'সেশন' : 'sessions'})
                 </span>
               </div>
 
