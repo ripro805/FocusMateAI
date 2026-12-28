@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useI18n } from '../../i18n/I18nContext.jsx';
 
 export default function KpiCard({
   title,
@@ -16,6 +17,7 @@ export default function KpiCard({
   subtitle = null,
   glowColor = 'cyan', // 'cyan' | 'emerald' | 'violet' | 'amber'
 }) {
+  const { locale } = useI18n();
   const [displayNumber, setDisplayNumber] = useState(0);
 
   // Smooth number count-up animation
@@ -104,7 +106,9 @@ export default function KpiCard({
             </span>
           </div>
         ) : (
-          <span className="text-[10px] font-mono text-slate-500">পূর্বের ডাটা নেই</span>
+          <span className="text-[10px] font-mono text-slate-500">
+            {locale === 'bn' ? 'পূর্বের ডাটা নেই' : 'No prior data'}
+          </span>
         )}
 
         {subtitle && (
