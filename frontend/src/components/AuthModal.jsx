@@ -55,15 +55,13 @@ export default function AuthModal({ isOpen, onClose, defaultMode = 'login', onAu
     }
   };
 
-  const DEMO_ACCOUNTS = import.meta.env.DEV
-    ? [
-        { name: 'Alex Morgan', email: 'alex.morgan@demo.focusmate.local', badge: 'High Focus · 88%+' },
-        { name: 'Sarah Johnson', email: 'sarah.johnson@demo.focusmate.local', badge: 'Average · 74%' },
-        { name: 'Daniel Smith', email: 'daniel.smith@demo.focusmate.local', badge: 'Distracted · 54%' },
-        { name: 'Emma Wilson', email: 'emma.wilson@demo.focusmate.local', badge: 'Night Owl · 83%' },
-        { name: 'Ryan Cooper', email: 'ryan.cooper@demo.focusmate.local', badge: 'Improving · 52→85%' },
-      ]
-    : [];
+  const DEMO_ACCOUNTS = [
+    { name: 'Alex Morgan', email: 'alex.morgan@demo.focusmate.local', badge: 'High Focus · 88%+' },
+    { name: 'Sarah Johnson', email: 'sarah.johnson@demo.focusmate.local', badge: 'Average · 74%' },
+    { name: 'Daniel Smith', email: 'daniel.smith@demo.focusmate.local', badge: 'Distracted · 54%' },
+    { name: 'Emma Wilson', email: 'emma.wilson@demo.focusmate.local', badge: 'Night Owl · 83%' },
+    { name: 'Ryan Cooper', email: 'ryan.cooper@demo.focusmate.local', badge: 'Improving · 52→85%' },
+  ];
 
   const handleDemoLogin = async (demoEmail) => {
     setErrorMsg('');
