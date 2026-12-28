@@ -456,10 +456,10 @@ export default function WelcomeAuthScreen({ onLanguageChange }) {
             </button>
           </form>
 
-          {import.meta.env.DEV && mode === 'login' && DEMO_ACCOUNTS.length > 0 && (
+          {mode === 'login' && DEMO_ACCOUNTS.length > 0 && (
             <div className="mt-4 pt-3.5 border-t border-slate-800/80">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan-400/90 mb-2">
-                {isBn ? 'ডেমো অ্যাকাউন্ট (Dev Only)' : 'Demo Accounts (Dev Only)'}
+                {isBn ? 'ডেমো অ্যাকাউন্ট (১ ক্লিকে লগইন)' : 'Demo Accounts (1-Click Login)'}
               </p>
               <div className="grid grid-cols-1 gap-1.5 max-h-36 overflow-y-auto pr-1">
                 {DEMO_ACCOUNTS.map((acct) => (
