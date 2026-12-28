@@ -1,255 +1,169 @@
-# FocusMate AI 🧠⚡ (Production Ready - Module 10)
+<div align="center">
 
-> **"Your AI study mate that keeps you awake and focused."**
+<img src="frontend/public/logo.svg" alt="FocusMate AI Logo" width="88" height="88" />
 
-FocusMate AI is a production-ready, real-time attention, drowsiness, and fatigue detection web application designed specifically for students. It monitors focus, posture, and alertness during study sessions, provides smart, non-annoying cognitive feedback, seamlessly integrates with a Pomodoro timer, saves study history securely, delivers deep visual study analytics, rewards consistent effort through a healthy gamification layer, provides private AI coaching debriefs, runs completely offline as an installable PWA, and includes a zero-network Chrome/Edge companion extension to combat digital web distractions.
+# FocusMate AI
+
+**Privacy-First, Real-Time AI Study & Productivity Companion (Modules 1–18)**
+
+*"Your AI study mate that keeps you awake, organized, and deeply focused — without ever uploading your webcam."*
+
+[![Live App](https://img.shields.io/badge/Live_Demo-Vercel-06b6d4?style=for-the-badge&logo=vercel&logoColor=white)](https://focus-mate-ai-liard.vercel.app)
+[![Backend API](https://img.shields.io/badge/API-Render-46e3b7?style=for-the-badge&logo=render&logoColor=0f172a)](https://focusmate-backend-oty3.onrender.com/api/health/)
+[![Frontend Tests](https://img.shields.io/badge/Frontend_Tests-164%2F164_Passing-10b981?style=for-the-badge&logo=vitest&logoColor=white)](#-testing--verification)
+[![License](https://img.shields.io/badge/License-MIT-8b5cf6?style=for-the-badge)](LICENSE)
+
+[![React](https://img.shields.io/badge/React-18-61dafb?style=flat-square&logo=react&logoColor=black)](https://react.dev)
+[![Vite](https://img.shields.io/badge/Vite-5-646cff?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev)
+[![TailwindCSS](https://img.shields.io/badge/Tailwind-3-38bdf8?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![Django](https://img.shields.io/badge/Django-5-092e20?style=flat-square&logo=django&logoColor=white)](https://www.djangoproject.com)
+[![MediaPipe](https://img.shields.io/badge/MediaPipe-On--Device_WASM-00a8e8?style=flat-square)](https://developers.google.com/mediapipe)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon-4169e1?style=flat-square&logo=postgresql&logoColor=white)](https://neon.tech)
+[![Redis](https://img.shields.io/badge/Redis-Upstash-dc382d?style=flat-square&logo=redis&logoColor=white)](https://upstash.com)
+
+[Live App](https://focus-mate-ai-liard.vercel.app) · [API Health](https://focusmate-backend-oty3.onrender.com/api/health/) · [Architecture](#%EF%B8%8F-system-architecture) · [Modules 1–18](#-complete-module-suite-modules-118) · [Quickstart](#-local-quickstart) · [Deployment](docs/DEPLOYMENT_RENDER_VERCEL.md)
+
+</div>
 
 ---
 
 ## 🔒 Non-Negotiable Privacy Guarantees
 
-- **100% On-Device Vision Engine:** Video, camera frames, and facial landmarks **NEVER leave your browser RAM**.
-- **Zero Third-Party Trackers:** No runtime Google Analytics, Meta Pixel, Hotjar, or external CDN scripts embedded.
-- **Zero-Network Browser Extension:** The companion extension operates under `connect-src 'none'`. It makes zero outbound network requests and cannot send browsing data anywhere.
-- **Domain-Level Privacy:** Only eTLD+1 domains are categorized locally. Full URLs, paths, search queries, page titles, and form inputs are never accessed, captured, or stored.
-- **Strict Server Privacy Boundary:** The Django REST API strictly forbids domain names; any payload containing domain or URL fields is immediately rejected with a 400 validation error. Only aggregate durations and event counts are recorded.
-- **Privacy-Gated AI Coaching:** Coach debrief prompts strip all student names, emails, raw questions, and facial coordinates before contacting LLMs.
-- **PII-Free Logging:** Server logs mask client IP addresses (SHA-256 hashed prefix) and redact authorization tokens and request payloads.
-- **COPPA & Minor Protection:** Minimum age verification (13+) enforced at registration; under-13 usage supported under parent-supervised guest mode.
+- **100% On-Device Vision Engine:** Webcam frames and facial landmarks **never leave your browser RAM**. Face detection (`MediaPipe FaceLandmarker`) and object detection (`EfficientDet-Lite0`) run locally in WebAssembly & Web Workers.
+- **Zero-Network Companion Extension:** The Chrome/Edge Manifest V3 extension runs under `connect-src 'none'` — guaranteed `0` outbound network requests. Only local eTLD+1 domain categories are computed.
+- **Strict Server Privacy Boundary:** The Django REST API rejects any telemetry payload containing raw domain names or URLs (`400 Bad Request`).
+- **Privacy-Gated AI Coach:** Student names, emails, and raw coordinates are stripped before contacting any LLM provider (`Gemini`, `OpenAI`, `Groq`).
+- **B2B K-Anonymity ($K \ge 5$):** Organization and classroom analytics suppress cohorts smaller than 5 students and enforce 3-tier student consent + immutable audit logs.
 
 ---
 
-## ✨ Features & Capabilities (Modules 1–10)
+## 🏗️ System Architecture
 
-1. **In-Browser Vision Detection (Modules 1 & 2):**
-   - MediaPipe FaceLandmarker running on WebAssembly & WebGL.
-   - Real-time EAR (Eye Aspect Ratio), MAR (Mouth Aspect Ratio), iris gaze tracking, and PERCLOS.
-   - Personalized 3-second calibration and Reading/Writing posture compensation mode.
-2. **Session Recording & Offline Storage (Module 3):**
-   - IndexedDB local storage with offline queue and automatic cloud sync.
-   - Guest mode allows complete study functionality without account registration.
-   - HttpOnly JWT refresh token cookies with rotation and blacklist invalidation.
-3. **Immersive Analytics Dashboard (Module 4):**
-   - 100% mathematical parity between server-side Python aggregates and client-side JavaScript aggregates.
-   - Weighted Focus Score authority, 24-hour chronotype focus windows, 7×24 heatmap, and GitHub-style activity grid.
-   - Single-session deep dive with horizontal SVG timeline strip decoding runs of `FRDZA`.
-4. **Smart Pomodoro & Gamification (Module 5):**
-   - Focus blocks split automatically into discrete study sessions; camera releases on break.
-   - XP math, 1-100 level progression, streaks with freeze mechanics, daily quests, and 25 achievement badges.
-   - In-browser high-resolution PNG share card generator.
-5. **Live Circles & Study Rooms (Module 6):**
-   - Low-bandwidth study circles and real-time live rooms powered by Django Channels & WebSockets.
-   - Weekly circle leaderboards and parent digest link generation.
-6. **AI Coach, Localization & PWA (Module 7):**
-   - Private AI study debriefs, weekly study plan, and safety-gated Q&A.
-   - Crisis helpline pre-filter for student mental wellbeing.
-   - Complete Bengali localization with zero layout breakage.
-   - PWA with self-hosted MediaPipe models and phone Desk Stand mode.
-7. **Production Readiness, Security Hardening & Ops (Module 8):**
-   - Full account lifecycle: email verification, password reset, brute-force lockout, and device session management.
-   - Split settings architecture (`dev`, `test`, `prod`) with environment router.
-   - Observability probes (`/api/health/`, `/api/ready/`, `/api/version/`, `/api/v1/config/`).
-   - Client error deduplication and alert accuracy feedback chip ("Was this alert wrong?").
-   - Automated database backup and restore verification drills.
-   - Animated public landing page and comprehensive transparency legal pages (`/privacy`, `/terms`, `/safety`).
-   - Performance budget enforcement: App chunk 340 KB (< 350 KB), CSS 86 KB (< 120 KB).
-8. **Optional On-Device Phone Detection (Module 9):**
-   - In-browser TensorFlow Lite object detector using `@mediapipe/tasks-vision` ObjectDetector with `efficientdet_lite0.tflite`.
-   - Strict privacy: Runs 100% on-device in WebAssembly/WebWorker. Zero camera frames or images transmitted or saved.
-   - Opt-in default OFF with first-time educational consent dialog.
-   - Non-punitive: Phone use gently informs AttentionEngine but never deducts XP, resets streaks, or reduces Focus Score.
-   - Adaptive cadence (3 Hz desktop, 1-2 Hz under load/battery), IoU + centroid tracking, and false alarm mitigations (aspect ratio, face overlap).
-   - "Phone Allowed" temporary exemption modes for music, calls, study timers, or emergencies.
-   - Deep analytics (hour-by-hour breakdown, subject links) and phone-free quests & badges (`PHONE_FREE_FOCUS`, `POCKET_PRO`).
-   - Architectural isolation: Phone usage data is strictly forbidden from circles, public leaderboards, parent reports, and share cards.
-9. **Companion Browser Extension (Module 10):**
-   - Standalone Manifest V3 Chrome & Edge extension (`extension/`) to gently combat off-task web distraction.
-   - **Zero-Network Invariant:** Hardened `connect-src 'none'` CSP; guaranteed 0 outbound network requests.
-   - **Local Accounting & Nudges:** Gap-clamped active tab accounting, subtle badge status, gentle desktop notifications, and a reflective pause interstitial with configurable snooze/take-a-break actions.
-   - **Attention Engine Integration:** Correlates background web tab activity with camera gaze state to detect hidden off-task distractions.
-   - **Web Analytics & Parity:** Server `/api/v1/analytics/web/` endpoint and IndexedDB `computeWebAnalytics` client engine providing deep off-task ratios, top domains, switching rates, and deterministic insights.
-   - **Gamification Rewards:** Quests (`CLEAN_BROWSER_SESSION`) and badges (`CLEAN_BROWSER`, `TAB_TAMER`) rewarding disciplined browsing without punitive deductions.
-10. **Premium Passes & Hosted Checkout (Module 11):**
-    - Non-predatory Study Passes (`MockGateway`, `SSLCommerz`, `bKash`, lazy-loaded `Stripe`) with zero card/CVV storage and runtime invariants protecting `NEVER_PAYWALLED_FEATURES`.
-11. **B2B Organization & Classroom Dashboard (Module 12):**
-    - Institution portal (`/org/*`) and student classrooms (`/app/classes/*`) with K-Anonymity ($K \ge 5$) cohort suppression, 3-tier student consent, mandatory staff TOTP 2FA, immutable `ViewAudit` logs, and institution seat licenses.
-12. **Smart Task Planner (Module 13):**
-    - Interactive tasks, subtasks, checklists, List & Kanban views (`/app/tasks`), task-to-session focus tracking, deadline reminders, and AI Coach task prioritization.
-13. **Smart Scheduling & Calendar Integration (Module 14):**
-    - Productivity DNA-driven weekly schedule generator (`/app/schedule`), Google Calendar & Outlook OAuth 2.0 sync with Fernet-encrypted tokens, conflict detection, and `.ics` import/export.
-14. **Ambient Sounds Engine (Module 15):**
-    - 11 procedural Web Audio API soundscapes with multi-track mixing, presets, favorites, smooth gain fading, and Pomodoro break ducking/pausing.
-15. **Advanced Custom Themes (Module 16):**
-    - Centralized CSS-variable design tokens supporting Cyber Dark, Light Paper, Synthwave, Warm Sepia, and Low-Power Monochrome with `cosmetic_themes` entitlement enforcement.
-16. **Multi-Profile Support (Module 17):**
-    - Independent student profiles under a single authorized account with server-enforced `X-FocusMate-Profile-Id` IDOR protection, isolated sessions/tasks/schedules, and Parent summary controls.
-17. **Final Integration & Production QA (Module 18):**
-    - Full cross-module integration tests, security/performance audit, bundle budget verification, and module documentation (`docs/modules/MODULE_13..18_*.md`).
+```mermaid
+flowchart LR
+    subgraph Browser["Browser (100% On-Device Vision & UI)"]
+        CAM["Webcam Stream (Local RAM Only)"] --> MP["MediaPipe FaceLandmarker + EfficientDet Worker"]
+        MP --> AE["AttentionEngine (EAR, PERCLOS, Gaze, Phone, Book)"]
+        AE --> UI["React 18 + Cyber Dark / Custom Themes + Ambient Audio"]
+        EXT["MV3 Extension (connect-src 'none')"] --> AE
+        UI --> IDB["IndexedDB Offline Queue"]
+    end
+
+    subgraph Cloud["Production Cloud"]
+        IDB -->|HTTPS + JWT / HttpOnly Cookie| API["Django 5 REST API (Render)"]
+        API --> DB["Neon PostgreSQL"]
+        API --> CACHE["Upstash Redis"]
+        API --> OAUTH["Google / Outlook Calendar Sync"]
+        API --> PAY["SSLCommerz / bKash / Stripe"]
+        API --> LLM["AI Coach (Gemini / OpenAI / Groq)"]
+    end
+```
 
 ---
 
-## 🏗️ Architecture & Project Structure
+## ✨ Complete Module Suite (Modules 1–18)
 
-```
-FocusMateAI/
-├── backend/
-│   ├── config/settings/       # Split settings: base.py, dev.py, test.py, prod.py
-│   ├── accounts/              # Custom user, device sessions, verification & reset tokens
-│   ├── core/                  # Ops probes, AppConfig, client errors, feedback, middleware
-│   ├── studies/               # Study sessions, discrete events, ingest API, web accounting
-│   ├── analytics/             # Server aggregates, chronotypes, web analytics, insights
-│   ├── gamification/          # XP, levels, streaks, badges, daily quests
-│   ├── coach/                 # AI Coach provider adapter, safety pre-filter
-│   ├── Dockerfile             # Multi-stage production container (UID 10001 non-root)
-│   └── requirements.txt
-├── extension/                 # Chrome/Edge Manifest V3 Companion Extension
-│   ├── manifest.json          # MV3 manifest with connect-src 'none' & externally_connectable
-│   ├── src/background/        # Service worker, eTLD+1 domain parsing, accounting, nudges
-│   ├── src/popup/             # Quick status popup with toggle & stats
-│   ├── src/options/           # Category overrides, whitelist, retention & data purge
-│   ├── src/interstitial/      # Gentle pause screen on prolonged off-task browsing
-│   └── test/                  # Extension test suite & zero-network static scanner
-├── frontend/
-│   ├── src/
-│   │   ├── components/        # Cockpit, Pomodoro, alerts, feedback, extension UI cards
-│   │   ├── pages/             # LandingPage, Cockpit, Dashboard, Achievements, Legal
-│   │   ├── lib/               # Attention engine, calibration, analytics, extension bridge
-│   │   └── hooks/             # Attention engine, camera lifecycle, useExtension
-│   ├── e2e/                   # Playwright end-to-end specifications
-│   ├── vercel.json            # Strict CSP, security headers, SPA rewrite rules
-│   └── vite.config.js         # Manual chunks, PWA service worker, visualizer
-├── scripts/
-│   ├── check_bundle_size.mjs  # Verifies asset sizes against performance budgets
-│   ├── check_headers.mjs      # Validates CSP and security headers
-│   ├── check_legal_placeholders.mjs # Verifies legal company metadata
-│   ├── backup_db.sh / restore_db.sh # Postgres backup and restore automation
-│   └── loadtest/              # REST smoke test and WebSocket load generator
-├── docker-compose.prod-like.yml # Full local production stack (Postgres, Redis, Web, Mailpit)
-├── render.yaml                # Render.com blueprint (Web, Postgres, Redis, Cron)
-└── docs/                      # Comprehensive documentation and guides (Bengali & English)
-```
+<details open>
+<summary><strong>👁️ Core Vision, Analytics & Coaching (Modules 1–10)</strong></summary>
+
+| Module | Capability | Highlights |
+| :--- | :--- | :--- |
+| **1–2** | **Attention & Drowsiness Engine** | Real-time EAR, MAR yawn detection, iris gaze, 60s PERCLOS, 3s personal calibration, Reading Mode, and biometric HUD mesh. |
+| **3** | **Session Sync & Offline PWA** | IndexedDB offline storage + auto-sync queue, guest mode, and HttpOnly JWT refresh rotation. |
+| **4** | **Analytics Dashboard** | Exact Python ↔ JS parity, Weighted Focus Score, 24h chronotype windows, 7×24 heatmap, and SVG session timelines. |
+| **5** | **Pomodoro & Gamification** | Auto focus/break splitting, XP & Levels (1–100), streaks with freezes, daily quests, 25 badges, and PNG share cards. |
+| **6** | **Study Circles & Live Rooms** | Low-bandwidth study circles, WebSocket live rooms, and parent digest links. |
+| **7** | **AI Coach, i18n & Desk Stand** | Safety-filtered AI debriefs, weekly plans, crisis helpline pre-filter, full **English ↔ বাংলা** bilingual UI, and Desk Stand mode. |
+| **8** | **Production Hardening & Ops** | Split settings (`dev`/`test`/`prod`), `/api/health/` & `/api/ready/` probes, email verification, and strict CSP headers. |
+| **9** | **On-Device Phone & Book Detection** | `EfficientDet-Lite0` Web Worker detects phone distractions and verifies real book presence for auto Reading Mode. |
+| **10** | **Zero-Network Browser Extension** | Manifest V3 extension tracking active tab categories locally and correlating off-task browsing with gaze state. |
+
+</details>
+
+<details>
+<summary><strong>🚀 Productivity Suite, Billing, B2B & Multi-Profile (Modules 11–18)</strong></summary>
+
+| Module | Capability | Highlights |
+| :--- | :--- | :--- |
+| **11** | **Premium Passes & Checkout** | `SSLCommerz`, `bKash`, `Stripe`, and `MockGateway` adapters with zero card storage and `NEVER_PAYWALLED_FEATURES` invariants. |
+| **12** | **B2B Org & Classrooms** | Institution portal (`/org/*`), classroom halls (`/app/classes/*`), K-Anonymity ($K \ge 5$), mandatory staff 2FA, and `ViewAudit` logs. |
+| **13** | **Smart Task Planner** | Tasks, subtasks, persistent checklists, List & Kanban boards (`/app/tasks`), task-to-session linking, and deadline reminders. |
+| **14** | **Smart Scheduling & Calendar** | Productivity DNA schedule generator (`/app/schedule`), Google & Outlook OAuth 2.0 (Fernet-encrypted tokens), conflict detection, and `.ics` import/export. |
+| **15** | **Ambient Sounds Engine** | 11 procedural Web Audio API soundscapes (Rain, Forest, Ocean, Fireplace, Cafe, White/Pink/Brown Noise, etc.) with multi-track mixing & Pomodoro ducking. |
+| **16** | **Advanced Custom Themes** | CSS-variable design tokens for **Cyber Dark**, **Light Paper**, **Synthwave**, **Warm Sepia**, and **Low-Power Monochrome**. |
+| **17** | **Multi-Profile Support** | Multiple isolated student profiles under one account with server-enforced `X-FocusMate-Profile-Id` IDOR protection. |
+| **18** | **Integration & Production QA** | End-to-end cross-module integration tests, security/performance audit, and demo data seeding (`seed_demo_data`). |
+
+</details>
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 18, Vite 5, Tailwind CSS 3, Framer Motion, Recharts, Lucide Icons, VitePWA |
+| **On-Device AI** | `@mediapipe/tasks-vision` (`FaceLandmarker` + `ObjectDetector` `efficientdet_lite0.tflite`), WebAssembly & Web Workers |
+| **Backend** | Python 3.11+, Django 5, Django REST Framework, SimpleJWT, Gunicorn, WhiteNoise |
+| **Database & Cache** | PostgreSQL (Neon), Redis (Upstash), IndexedDB (Client Offline) |
+| **Integrations** | Google Calendar OAuth 2.0, Microsoft Graph / Outlook, `.ics`, SSLCommerz, Gemini / OpenAI / Groq |
+| **Deployment** | Vercel (Frontend + PWA + CSP) & Render (Backend + Migrations) |
 
 ---
 
 ## 🚀 Local Quickstart
 
-### 1. Prerequisites
-- Python 3.11+
-- Node.js 20+
-- SQLite (for dev) or PostgreSQL (for prod-like)
-
-### 2. Backend Setup
+### 1. Backend (Django)
 ```bash
-# Navigate to backend and create virtual environment
 cd backend
 python -m venv venv
-# Windows:
-.\venv\Scripts\activate
-# Linux/Mac:
-source venv/bin/activate
-
-# Install dependencies
+# Windows: .\venv\Scripts\activate  |  Linux/Mac: source venv/bin/activate
 pip install -r requirements.txt
-
-# Run migrations and seed demo data
+cp .env.example .env
 python manage.py migrate
-python manage.py seed_demo
-
-# Start development server (runs at http://127.0.0.1:8000)
+python manage.py seed_demo_data
 python manage.py runserver
 ```
 
-### 3. Frontend Setup
+### 2. Frontend (Vite + React)
 ```bash
-# Navigate to frontend and install dependencies
 cd frontend
 npm install
-
-# Start Vite dev server (runs at http://localhost:5173)
 npm run dev
 ```
 
-### 4. Extension Setup (Chrome / Edge)
-1. Open `chrome://extensions` (or `edge://extensions`) in your browser.
-2. Enable the **Developer mode** toggle in the top-right corner.
-3. Click **Load unpacked** and select the `FocusMateAI/extension` folder.
-4. Pin the **FocusMate Companion** icon to your toolbar.
-5. In FocusMate AI Web app (http://localhost:5173), navigate to **Settings > Browser Companion** to verify handshake connection.
+### 3. Companion Extension (Chrome / Edge)
+1. Open `chrome://extensions` or `edge://extensions` and enable **Developer mode**.
+2. Click **Load unpacked** and select `FocusMateAI/extension`.
 
 ---
 
 ## 🧪 Testing & Verification
 
-### Run Django Backend Test Suite
-```bash
-python backend/manage.py test accounts analytics coach gamification studies core --settings=config.settings.test
-```
-*Result: 86 tests passed, 0 failures (100% pass rate).*
-
-### Run Frontend & Extension Test Suite
-```bash
-npm --prefix frontend run test -- --run
-```
-*Result: 149 tests passed across 31 suites (including extension unit & zero-network tests, 100% pass rate).*
-
-### Verify Zero-Network Extension Invariant
-```bash
-npx vitest run extension/test/zeroNetworkScan.test.js
-```
-*Result: 0 network calls (fetch/XHR/WebSocket/external CDN), CSP `connect-src 'none'` verified.*
-
-### Run Quality & Performance Gates
-```bash
-# Check i18n key consistency
-npm --prefix frontend run i18n:check
-
-# Build frontend distribution
-npm --prefix frontend run build
-
-# Verify bundle budget
-node scripts/check_bundle_size.mjs
-
-# Verify security headers
-node scripts/check_headers.mjs
-
-# Verify legal placeholders
-node scripts/check_legal_placeholders.mjs
-```
-
-### Run REST Smoke Load Test
-```bash
-node scripts/loadtest/rest_smoke.mjs --url http://127.0.0.1:8000 --concurrency 10 --requests 100
-```
-
----
-
-## 🚢 Production Deployment
-
-- **Backend on Render:** Connect repository to Render Blueprints using `render.yaml`.
-- **Frontend on Vercel:** Connect `frontend/` directory to Vercel using `vercel.json`.
-- **Extension on Chrome Web Store / Edge Add-ons:** See [docs/EXTENSION_PUBLISH_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/EXTENSION_PUBLISH_BANGLA.md) for automated packaging and submission steps.
-- **Docker Compose:** Spin up a complete prod-like environment locally:
-  ```bash
-  docker compose -f docker-compose.prod-like.yml up --build
-  ```
-
-For detailed step-by-step instructions in Bengali, see [docs/DEPLOY_GUIDE_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/DEPLOY_GUIDE_BANGLA.md).
+| Check | Command | Latest Verified Result |
+| :--- | :--- | :--- |
+| **Frontend & Extension Suite** | `npm --prefix frontend test` | **36 test files, 164/164 tests passed** |
+| **Production Build (Vite + PWA)** | `npm --prefix frontend run build` | **Built cleanly** (`3,220` modules) |
+| **Django Backend System Check** | `python backend/manage.py check` | **0 issues** |
+| **Zero-Network Extension Scan** | `npx vitest run extension/test/zeroNetworkScan.test.js` | **0 network calls** (`connect-src 'none'`) |
 
 ---
 
 ## 📚 Documentation Index
 
-- [docs/MODULE_10_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/MODULE_10_BANGLA.md) — Chrome/Edge Companion Extension technical architecture & guide in Bengali.
-- [docs/EXTENSION_PUBLISH_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/EXTENSION_PUBLISH_BANGLA.md) — Packaging and publishing manual for Chrome Web Store & Edge Add-ons.
-- [docs/MODULE_8_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/MODULE_8_BANGLA.md) — Complete Module 8 technical architecture and implementation in Bengali.
-- [docs/DEPLOY_GUIDE_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/DEPLOY_GUIDE_BANGLA.md) — Production deployment guide for Render and Vercel.
-- [docs/RUNBOOK.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/RUNBOOK.md) — Operations, incident response playbooks, and disaster recovery.
-- [docs/CRON.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/CRON.md) — Scheduled management commands and cleanup jobs.
-- [docs/QA_MATRIX.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/QA_MATRIX.md) — Browser, hardware, and automated test matrix.
-- [docs/BETA_PLAN_BANGLA.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/BETA_PLAN_BANGLA.md) — Closed beta plan, onboarding, and feedback cycle.
-- [docs/LAUNCH_CHECKLIST.md](file:///d:/KnowledgeVault/Project/FocusMateAI/docs/LAUNCH_CHECKLIST.md) — Production launch readiness checklist.
+- **Deployment (Render + Vercel):** [docs/DEPLOYMENT_RENDER_VERCEL.md](docs/DEPLOYMENT_RENDER_VERCEL.md)
+- **User Manual (Bengali):** [docs/USER_MANUAL_BN.md](docs/USER_MANUAL_BN.md)
+- **Demo Data Seeding Guide:** [docs/DEMO_DATA_GUIDE.md](docs/DEMO_DATA_GUIDE.md)
+- **Module Guides (13–18):**
+  - [Module 13 — Smart Task Planner](docs/modules/MODULE_13_SMART_TASK_PLANNER.md)
+  - [Module 14 — Smart Scheduling & Calendar](docs/modules/MODULE_14_SMART_SCHEDULING_CALENDAR.md)
+  - [Module 15 — Ambient Sounds Engine](docs/modules/MODULE_15_AMBIENT_SOUNDS.md)
+  - [Module 16 — Advanced Custom Themes](docs/modules/MODULE_16_ADVANCED_CUSTOM_THEMES.md)
+  - [Module 17 — Multi-Profile Support](docs/modules/MODULE_17_MULTI_PROFILE.md)
+  - [Module 18 — Integration & QA](docs/modules/MODULE_18_INTEGRATION_QA.md)
+- **Legal & Compliance:** [Data Processing Agreement (DPA)](docs/legal/DPA.md) · [Operations Runbook](docs/RUNBOOK.md) · [Launch Checklist](docs/LAUNCH_CHECKLIST.md)
 
 ---
 
-## 📄 License & Credits
-Licensed under the MIT License. See [Open Source Credits](file:///d:/KnowledgeVault/Project/FocusMateAI/frontend/src/pages/legal/OpenSourceCreditsPage.jsx) for all third-party libraries.
+## 📄 License
+Licensed under the **MIT License**. Built with privacy-first principles for students.
