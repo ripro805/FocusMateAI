@@ -170,7 +170,7 @@ export default function TasksPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-6 space-y-6 text-slate-100">
+    <div className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 py-6 space-y-6 text-slate-100">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
