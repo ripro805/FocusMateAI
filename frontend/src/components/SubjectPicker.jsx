@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useI18n } from '../i18n/I18nContext.jsx';
 import * as subjectsApi from '../api/subjects.js';
@@ -21,6 +21,26 @@ export default function SubjectPicker({ activeSubject, onSelectSubject, disabled
   const [newSubjectName, setNewSubjectName] = useState('');
   const [newSubjectColor, setNewSubjectColor] = useState('#3B82F6');
   const [isCreating, setIsCreating] = useState(false);
+  const containerRef = useRef(null);
+
+  // Close dropdown on outside click or Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
 
   // Fetch subjects if user is logged in
   useEffect(() => {
@@ -77,7 +97,7 @@ export default function SubjectPicker({ activeSubject, onSelectSubject, disabled
   };
 
   return (
-    <div className="relative inline-block text-left">
+    <div ref={containerRef} className="relative inline-block text-left">
       <button
         type="button"
         disabled={disabled}
@@ -95,10 +115,11 @@ export default function SubjectPicker({ activeSubject, onSelectSubject, disabled
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 bottom-full mb-2 z-50 w-64 rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl shadow-cyan-950/40 p-2 backdrop-blur-md">
+        <div className="absolute left-0 top-full mt-2 z-[80] w-64 rounded-2xl bg-slate-900 border border-slate-700/80 shadow-2xl shadow-cyan-950/60 p-2 backdrop-blur-md">
           <div className="px-2 py-1 text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex justify-between items-center">
-            <span>স্টাডি বিষয়</span>
+            <span>{isBn ? 'স্টাডি বিষয়' : 'Study Subjects'}</span>
             <button
+              type="button"
               onClick={() => setIsOpen(false)}
               className="text-slate-400 hover:text-white text-xs"
             >
@@ -106,7 +127,7 @@ export default function SubjectPicker({ activeSubject, onSelectSubject, disabled
             </button>
           </div>
 
-          <div className="max-h-48 overflow-y-auto space-y-1 my-1">
+          <div className="max-h-56 overflow-y-auto space-y-1 my-1">
             <button
               type="button"
               onClick={() => {
@@ -120,7 +141,7 @@ export default function SubjectPicker({ activeSubject, onSelectSubject, disabled
               }`}
             >
               <span className="w-2 h-2 rounded-full bg-slate-500" />
-              <span>সাধারণ (কোনো বিষয় নেই)</span>
+              <span>{isBn ? 'সাধারণ (কোনো বিষয় নেই)' : 'General (No Subject)'}</span>
             </button>
 
             {subjects.map((sub) => {
@@ -159,14 +180,14 @@ export default function SubjectPicker({ activeSubject, onSelectSubject, disabled
                 onClick={() => setIsCreating(true)}
                 className="w-full text-left px-2 py-1 text-xs text-cyan-400 hover:text-cyan-300 flex items-center gap-1 font-medium transition"
               >
-                <span>+</span> <span>নতুন বিষয় যুক্ত করুন</span>
+                <span>+</span> <span>{isBn ? 'নতুন বিষয় যুক্ত করুন' : 'Add New Subject'}</span>
               </button>
             ) : (
               <form onSubmit={handleCreateSubject} className="space-y-2 p-1">
                 <input
                   type="text"
                   required
-                  placeholder="বিষয়ের নাম..."
+                  placeholder={isBn ? 'বিষয়ের নাম...' : 'Subject name...'}
                   value={newSubjectName}
                   onChange={(e) => setNewSubjectName(e.target.value)}
                   className="w-full px-2 py-1 text-xs rounded-lg bg-slate-950 border border-slate-700 text-white focus:outline-none focus:border-cyan-400"
@@ -182,14 +203,14 @@ export default function SubjectPicker({ activeSubject, onSelectSubject, disabled
                     type="submit"
                     className="flex-1 py-1 px-2 rounded-lg bg-cyan-500 text-slate-950 text-xs font-semibold hover:bg-cyan-400"
                   >
-                    যুক্ত করুন
+                    {isBn ? 'যুক্ত করুন' : 'Add'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setIsCreating(false)}
                     className="text-xs text-slate-400 hover:text-white px-1"
                   >
-                    বাতিল
+                    {isBn ? 'বাতিল' : 'Cancel'}
                   </button>
                 </div>
               </form>
