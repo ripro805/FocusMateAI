@@ -50,9 +50,7 @@ focusmate_dashboard.png
 focusmate_mobile_390px.png
 test_camera.cjs
 
-# Phone detection model binaries (download via scripts/fetch-models.mjs)
-frontend/public/models/*.tflite
-frontend/public/models/*.task
+# Phone detection eval media
 scripts/eval_phone/images/
 scripts/eval_phone/*.jpg
 scripts/eval_phone/*.png
