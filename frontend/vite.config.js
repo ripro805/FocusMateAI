@@ -8,7 +8,7 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'prompt', // Custom prompt to defer update during active study session
+      registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/*.png', 'models/*.task', 'mediapipe/wasm/*'],
       manifest: {
         name: 'FocusMate AI - ফোকাসমেট এআই',
@@ -39,6 +39,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,task}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024, // 6 MB for face_landmarker.task
         runtimeCaching: [
