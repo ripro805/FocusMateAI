@@ -46,10 +46,28 @@ export function useGamification() {
           gamificationApi.getStreakCalendar(45),
         ]);
 
-        setStats(meData.stats);
-        setQuests(meData.quests || []);
-        setBadges(badgesData.badges || []);
-        setStreakCalendar(calData.days || []);
+        const rawStats = meData?.stats || meData || {};
+        const badgeList = badgesData?.badges || [];
+        const earnedBadges = badgeList.filter((b) => b.earned);
+        const lvl = rawStats.level ?? 1;
+
+        setStats({
+          total_xp: rawStats.total_xp ?? 0,
+          level: lvl,
+          level_title: rawStats.level_title || `Lv.${lvl}`,
+          current_xp_in_level: rawStats.current_xp_in_level ?? rawStats.xp_into_level ?? 0,
+          xp_needed_for_next: rawStats.xp_needed_for_next ?? rawStats.xp_for_next_level ?? 100,
+          level_progress: rawStats.level_progress ?? rawStats.progress ?? 0,
+          current_streak: rawStats.current_streak ?? rawStats.streak?.current ?? 0,
+          longest_streak: rawStats.longest_streak ?? rawStats.streak?.longest ?? 0,
+          freezes_available: rawStats.freezes_available ?? rawStats.streak?.freezes_available ?? 2,
+          qualifying_days_count: rawStats.qualifying_days_count ?? rawStats.streak?.qualifying_days_count ?? 0,
+          badges_count: rawStats.badges_count ?? earnedBadges.length,
+          total_badges: rawStats.total_badges ?? (badgeList.length || 25),
+        });
+        setQuests(meData?.quests || meData?.today_quests || []);
+        setBadges(badgeList);
+        setStreakCalendar(calData?.days || []);
       } else {
         // Guest mode: Pure on-device calculation from IndexedDB sessions
         const guestSessions = (await getGuestSessions()) || [];
